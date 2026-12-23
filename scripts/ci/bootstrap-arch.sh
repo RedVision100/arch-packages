@@ -18,9 +18,6 @@ case $source_dir in
 esac
 
 install -d -m 0755 -- "$output_dir" "$output_dir/logs" "$output_dir/packages" "$output_dir/sources" "$output_dir/validation"
-pacman-key --init
-pacman-key --populate archlinux
-pacman -Syu --noconfirm
 pacman -S --needed --noconfirm \
   namcap \
   blueprint-compiler \

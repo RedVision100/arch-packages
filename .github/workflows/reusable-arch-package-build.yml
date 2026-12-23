@@ -38,6 +38,14 @@ jobs:
       ARCH_IMAGE_AMD64_MANIFEST_DIGEST: sha256:9ab5aada7a50a0605f5ec839d8f8ea9213b64739cc9a0e4785d63f3b076eff28
 
     steps:
+      - name: Bootstrap Git prerequisites
+        run: |
+          pacman-key --init
+          pacman-key --populate archlinux
+          pacman -Syu --noconfirm git
+          command -v git
+          git --version
+
       - name: Check out trusted workflow scripts
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -112,6 +120,7 @@ jobs:
           fi
 
       - name: Write build provenance
+        id: provenance
         if: ${{ always() }}
         run: |
           "$GITHUB_WORKSPACE/ci-trusted/scripts/ci/write-provenance.sh" \
@@ -128,7 +137,7 @@ jobs:
           retention-days: 14
 
       - name: Upload unsigned packages
-        if: ${{ steps.validate_artifacts.outcome == 'success' }}
+        if: ${{ steps.validate_artifacts.outcome == 'success' && steps.provenance.outputs.complete == 'true' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ${{ inputs.package }}-${{ inputs.packaging_commit }}-unsigned-packages

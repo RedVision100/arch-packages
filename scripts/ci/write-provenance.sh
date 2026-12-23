@@ -12,12 +12,29 @@ arch_image_index_digest=$3
 arch_image_amd64_digest=$4
 package_dir="$source_dir/packages/ghostty"
 provenance="$output_dir/provenance.txt"
+status_file="$output_dir/provenance-status.txt"
 
-for required in "$source_dir/.git" "$package_dir/PKGBUILD" "$package_dir/.SRCINFO"; do
-  [[ -e $required ]] || { printf 'missing provenance input: %s\n' "$required" >&2; exit 2; }
-done
+install -d -m 0755 -- "$output_dir"
+missing_inputs=()
+[[ -d "$source_dir/.git" ]] || missing_inputs+=(source/.git)
+[[ -f "$package_dir/PKGBUILD" ]] || missing_inputs+=(packages/ghostty/PKGBUILD)
+[[ -f "$package_dir/.SRCINFO" ]] || missing_inputs+=(packages/ghostty/.SRCINFO)
+command -v git >/dev/null 2>&1 || missing_inputs+=(git)
+
+if (( ${#missing_inputs[@]} != 0 )); then
+  {
+    printf 'provenance_state=incomplete\n'
+    for input in "${missing_inputs[@]}"; do
+      printf 'missing_input=%s\n' "$input"
+    done
+  } >"$provenance"
+  cp -- "$provenance" "$status_file"
+  printf 'complete=false\n' >>"${GITHUB_OUTPUT:?GITHUB_OUTPUT is required}"
+  exit 0
+fi
 
 {
+  printf 'provenance_state=complete\n'
   printf 'generated_at_utc='; date --utc --iso-8601=seconds
   printf 'repository=%s\n' "${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is required}"
   printf 'workflow_ref=%s\n' "${GITHUB_WORKFLOW_REF:?GITHUB_WORKFLOW_REF is required}"
@@ -42,3 +59,5 @@ done
     cat "$output_dir/build-status.txt"
   fi
 } >"$provenance"
+printf 'provenance_state=complete\n' >"$status_file"
+printf 'complete=true\n' >>"${GITHUB_OUTPUT:?GITHUB_OUTPUT is required}"
