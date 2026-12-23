@@ -1,0 +1,17 @@
+# Build products and repository deployment artifacts
+*.pkg.tar.*
+*.pkg.tar.*.sig
+*.db
+*.db.tar.*
+*.files
+*.files.tar.*
+*.db.sig
+*.files.sig
+repo/
+
+# makepkg working directories
+src/
+pkg/
+
+# Local release evidence; lightweight provenance belongs in docs/release-records/
+release-artifacts/

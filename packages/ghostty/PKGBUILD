@@ -1,0 +1,103 @@
+# Maintainer: Caleb Maclennan <caleb@alerque.com>
+# Maintainer: Peter Jung <ptr1337@archlinux.org>
+# Red Vision adaptation: pin RedVision100/ghostty to an owner-approved commit.
+# Derived from the official Arch Linux ghostty PKGBUILD.
+
+pkgbase=ghostty
+pkgname=(ghostty ghostty-shell-integration ghostty-terminfo ghostty-nautilus)
+pkgver=1.4.1.r6.g5245f09
+pkgrel=1
+pkgdesc='Fast, native, feature-rich terminal emulator pushing modern features'
+arch=(x86_64)
+url='https://github.com/RedVision100/ghostty'
+license=(MIT)
+depends=(bzip2
+         fontconfig libfontconfig.so
+         freetype2 libfreetype.so
+         glibc
+         glib2 libglib-2.0.so libgio-2.0.so libgobject-2.0.so
+         gtk4 libgtk-4.so
+         gtk4-layer-shell
+         libx11
+         harfbuzz libharfbuzz.so
+         libadwaita libadwaita-1.so
+         libpng
+         oniguruma
+         pixman
+         wayland libwayland-client.so
+         zlib)
+makedepends=(blueprint-compiler pandoc-cli zig)
+_commit=5245f09fd517d5d8b63f7a5604aed66de3b1dbfd
+_source_dir="$pkgbase-$_commit"
+source=("$pkgbase-$pkgver.tar.gz::$url/archive/$_commit.tar.gz")
+sha256sums=('8e8db9626297cf98ce283686e15aeaff69fb3c12f179467f14ce562c5261fb05')
+
+prepare() {
+  local zigdir="$srcdir/zig-global-cache" f d n
+  cd "$_source_dir"
+  ZIG_GLOBAL_CACHE_DIR="$zigdir/" ./nix/build-support/fetch-zig-cache.sh
+  for f in "$zigdir"/p/*.tar.gz; do
+    d="${f%.tar.gz}"
+    mkdir -- "$d"
+    case ${d##*/} in
+      N-V-__8AAIC5lwAVPJJzxnCAahSvZTIlG-HhtOvnM1uh-66x) n=1 ;;
+      N-V-__8AAMVLTABmYkLqhZPLXnMl-KyN38R8UVYqGrxqO26s) n=1 ;;
+      N-V-__8AANT61wB--nJ95Gj_ctmzAtcjloZ__hRqNw5lC1Kr) n=1 ;;
+      aro-* | zigimg-*) n=1 ;;
+      *) n=2 ;;
+    esac
+    bsdtar -C "$d" -xf "$f" --strip-components="$n"
+  done
+}
+
+build() {
+  cd "$_source_dir"
+  DESTDIR=build zig build \
+    --summary all \
+    --prefix /usr \
+    --system "$srcdir/zig-global-cache/p" \
+    -Doptimize=ReleaseFast \
+    -Dgtk-x11=true \
+    -Dcpu=baseline \
+    -Dpie=true \
+    -Demit-docs \
+    -Dversion-string="$pkgver-$pkgrel" \
+    --build-id=sha1
+}
+
+package_ghostty() {
+  depends+=(ghostty-shell-integration ghostty-terminfo)
+  optdepends=('ghostty-nautilus: Open in Ghostty context menu in GNOME Files')
+  cd "$_source_dir"
+  cp -a build/* "$pkgdir/"
+  install -Dm0644 -t "$pkgdir/usr/share/licenses/$pkgname/" LICENSE
+  rm -r "$pkgdir/usr/share/terminfo"
+  rm -r "$pkgdir/usr/share/ghostty/shell-integration"
+  rm -r "$pkgdir/usr/share/nautilus-python/"
+  rm -r "$pkgdir/usr/include" "$pkgdir/usr/lib/libghostty-vt."*
+}
+
+package_ghostty-shell-integration() {
+  pkgdesc='Shell integration scripts for ghostty'
+  depends=()
+  cd "$_source_dir"
+  install -d "$pkgdir/usr/share/ghostty/shell-integration"
+  cp -r build/usr/share/ghostty/shell-integration/* "$pkgdir/usr/share/ghostty/shell-integration/"
+}
+
+package_ghostty-terminfo() {
+  pkgdesc='Terminfo for ghostty'
+  depends=()
+  cd "$_source_dir"
+  install -d "$pkgdir/usr/share/terminfo"
+  cp -r build/usr/share/terminfo/x "$pkgdir/usr/share/terminfo/"
+}
+
+package_ghostty-nautilus() {
+  pkgdesc='Open in Ghostty for GNOME Files'
+  depends=(ghostty nautilus-python)
+  license=('GPL-2.0-or-later')
+  cd "$_source_dir"
+  install -d "$pkgdir/usr/share/nautilus-python"
+  cp -r build/usr/share/nautilus-python/* "$pkgdir/usr/share/nautilus-python/"
+}

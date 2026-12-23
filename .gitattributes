@@ -1,0 +1,2 @@
+# makepkg emits an empty depends value with a significant trailing space.
+packages/ghostty/.SRCINFO whitespace=-trailing-space
