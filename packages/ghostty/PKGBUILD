@@ -38,7 +38,6 @@ prepare() {
   ZIG_GLOBAL_CACHE_DIR="$zigdir/" ./nix/build-support/fetch-zig-cache.sh
   for f in "$zigdir"/p/*.tar.gz; do
     d="${f%.tar.gz}"
-    mkdir -- "$d"
     case ${d##*/} in
       N-V-__8AAIC5lwAVPJJzxnCAahSvZTIlG-HhtOvnM1uh-66x) n=1 ;;
       N-V-__8AAMVLTABmYkLqhZPLXnMl-KyN38R8UVYqGrxqO26s) n=1 ;;
@@ -46,7 +45,15 @@ prepare() {
       aro-* | zigimg-*) n=1 ;;
       *) n=2 ;;
     esac
-    bsdtar -C "$d" -xf "$f" --strip-components="$n"
+    if [[ -e $d ]]; then
+      if [[ ! -d $d ]]; then
+        error "Zig cache destination is not a directory: $d"
+        return 1
+      fi
+    else
+      mkdir -- "$d"
+      bsdtar -C "$d" -xf "$f" --strip-components="$n"
+    fi
   done
 }
 
