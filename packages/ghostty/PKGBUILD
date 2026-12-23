@@ -60,6 +60,7 @@ prepare() {
 build() {
   cd "$_source_dir"
   DESTDIR=build zig build \
+    -j1 \
     --summary all \
     --prefix /usr \
     --system "$srcdir/zig-global-cache/p" \
