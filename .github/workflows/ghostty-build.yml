@@ -1,0 +1,29 @@
+name: Build Ghostty unsigned Arch packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      packaging_commit:
+        description: Exact lowercase 40-character arch-packages commit to build.
+        required: true
+        type: string
+      package_jobs:
+        description: Generic package parallelism setting; Ghostty Zig remains explicitly -j1.
+        required: true
+        default: '1'
+        type: choice
+        options:
+          - '1'
+          - '2'
+          - '4'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: ./.github/workflows/reusable-arch-package-build.yml
+    with:
+      package: ghostty
+      packaging_commit: ${{ inputs.packaging_commit }}
+      package_jobs: ${{ inputs.package_jobs }}

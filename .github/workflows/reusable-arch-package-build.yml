@@ -1,0 +1,137 @@
+name: Reusable Arch package build
+
+on:
+  workflow_call:
+    inputs:
+      package:
+        description: Explicit package allowlist entry.
+        required: true
+        type: string
+      packaging_commit:
+        description: Exact lowercase 40-character packaging commit.
+        required: true
+        type: string
+      package_jobs:
+        description: Allowed package build-job setting.
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ inputs.package }} unsigned package build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    container:
+      image: docker.io/library/archlinux@sha256:754e5935939a70ad97ee24578ecab61bd0d04575d9d6ad0a4063bda57c825d36
+    defaults:
+      run:
+        shell: bash
+    env:
+      OUTPUT_DIR: ${{ github.workspace }}/output
+      REQUESTED_PACKAGING_COMMIT: ${{ inputs.packaging_commit }}
+      PACKAGE_JOBS: ${{ inputs.package_jobs }}
+      TRUSTED_WORKFLOW_SHA: ${{ github.workflow_sha }}
+      ARCH_IMAGE_INDEX_DIGEST: sha256:754e5935939a70ad97ee24578ecab61bd0d04575d9d6ad0a4063bda57c825d36
+      ARCH_IMAGE_AMD64_MANIFEST_DIGEST: sha256:9ab5aada7a50a0605f5ec839d8f8ea9213b64739cc9a0e4785d63f3b076eff28
+
+    steps:
+      - name: Check out trusted workflow scripts
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: ci-trusted
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Validate dispatch inputs
+        env:
+          INPUT_PACKAGE: ${{ inputs.package }}
+          INPUT_PACKAGING_COMMIT: ${{ inputs.packaging_commit }}
+          INPUT_PACKAGE_JOBS: ${{ inputs.package_jobs }}
+        run: |
+          "$GITHUB_WORKSPACE/ci-trusted/scripts/ci/validate-inputs.sh" \
+            "$INPUT_PACKAGE" "$INPUT_PACKAGING_COMMIT" "$INPUT_PACKAGE_JOBS"
+
+      - name: Check out exact packaging commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.packaging_commit }}
+          path: source
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify exact clean packaging checkout
+        run: |
+          test "$REQUESTED_PACKAGING_COMMIT" = "$TRUSTED_WORKFLOW_SHA"
+          test "$(git -C "$GITHUB_WORKSPACE/source" rev-parse HEAD)" = "$REQUESTED_PACKAGING_COMMIT"
+          git -C "$GITHUB_WORKSPACE/source" diff --check
+          test -z "$(git -C "$GITHUB_WORKSPACE/source" status --porcelain)"
+          test -f "$GITHUB_WORKSPACE/source/packages/ghostty/PKGBUILD"
+          test -f "$GITHUB_WORKSPACE/source/packages/ghostty/.SRCINFO"
+
+      - name: Probe initial runner resources
+        run: |
+          "$GITHUB_WORKSPACE/ci-trusted/scripts/ci/probe-resources.sh" "$OUTPUT_DIR" initial
+
+      - name: Bootstrap ephemeral Arch build container
+        run: |
+          "$GITHUB_WORKSPACE/ci-trusted/scripts/ci/bootstrap-arch.sh" \
+            "$GITHUB_WORKSPACE/source" "$OUTPUT_DIR"
+
+      - name: Probe post-bootstrap resources
+        run: |
+          "$GITHUB_WORKSPACE/ci-trusted/scripts/ci/probe-resources.sh" "$OUTPUT_DIR" post-bootstrap
+
+      - name: Start resource monitor
+        run: |
+          "$GITHUB_WORKSPACE/ci-trusted/scripts/ci/monitor-resources.sh" "$OUTPUT_DIR" &
+          echo "$!" > "$OUTPUT_DIR/resource-monitor.pid"
+
+      - name: Build unsigned package once
+        id: build
+        run: |
+          "$GITHUB_WORKSPACE/ci-trusted/scripts/ci/run-package-build.sh" \
+            "$GITHUB_WORKSPACE/source" "${{ inputs.package }}" "$PACKAGE_JOBS" "$OUTPUT_DIR"
+
+      - name: Validate successful Ghostty artifacts
+        id: validate_artifacts
+        if: ${{ steps.build.outcome == 'success' }}
+        run: |
+          "$GITHUB_WORKSPACE/ci-trusted/scripts/ci/validate-ghostty-artifacts.sh" \
+            "$GITHUB_WORKSPACE/source" "$OUTPUT_DIR"
+
+      - name: Stop resource monitor
+        if: ${{ always() }}
+        run: |
+          if [[ -f $OUTPUT_DIR/resource-monitor.pid ]]; then
+            kill "$(cat "$OUTPUT_DIR/resource-monitor.pid")" 2>/dev/null || true
+            wait "$(cat "$OUTPUT_DIR/resource-monitor.pid")" 2>/dev/null || true
+          fi
+
+      - name: Write build provenance
+        if: ${{ always() }}
+        run: |
+          "$GITHUB_WORKSPACE/ci-trusted/scripts/ci/write-provenance.sh" \
+            "$GITHUB_WORKSPACE/source" "$OUTPUT_DIR" \
+            "$ARCH_IMAGE_INDEX_DIGEST" "$ARCH_IMAGE_AMD64_MANIFEST_DIGEST"
+
+      - name: Upload diagnostic evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ inputs.package }}-${{ inputs.packaging_commit }}-diagnostics
+          path: ${{ env.OUTPUT_DIR }}
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload unsigned packages
+        if: ${{ steps.validate_artifacts.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ inputs.package }}-${{ inputs.packaging_commit }}-unsigned-packages
+          path: ${{ env.OUTPUT_DIR }}/packages/*.pkg.tar.*
+          if-no-files-found: error
+          retention-days: 14

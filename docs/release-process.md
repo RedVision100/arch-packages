@@ -1,16 +1,26 @@
-# Release, signing, and rollback
+# Release, signing, installation, and rollback
 
 ## Approval gates
 
-No package build, key operation, signature, Pages deployment, or publication is authorized by this repository alone.
+No package build, installation, key operation, signature, Pages deployment, or publication is authorized by this repository alone.
 
-The owner must approve the exact release record before signing and again before publication. The record must identify the source commit, packaging revision, artifact hashes, validation outcome, database checksum, and release manifest.
+The GitHub Actions workflow creates unsigned, time-limited build evidence only. A successful CI run does not authorize installation, signing, a GitHub Release, GitHub Pages, or repository publication. The owner must approve the exact release record before signing and again before publication. The record must identify the source commit, packaging revision, artifact hashes, validation outcome, database checksum, and release manifest.
+
+## CI artifact handling
+
+The manual Ghostty workflow uploads unsigned packages, SHA256 checksums, provenance, resource reports, build logs, and validation output for 14 days. The owner must independently retain any evidence required beyond that period.
+
+Before an owner accepts an unsigned CI artifact, review the exact packaging commit, PKGBUILD and `.SRCINFO` hashes, source verification result, package metadata and contents, `namcap` classification, artifact checksums, and build provenance. CI uses a rolling Arch package set; its result is not a bit-for-bit reproducibility guarantee.
+
+## Installation and rollback acceptance
+
+Installation remains a separate manual acceptance step after artifact review. Test the intended package set and the removal/rollback procedure in an owner-approved environment before release signing. Do not install artifacts automatically from CI and do not configure `[redvision]` before the signing and repository-publication approvals.
 
 ## Signing model
 
 Packages and the repository database are signed locally by the owner using the separately approved YubiKey-backed OpenPGP setup. `repo-add` will be used with signature verification and database signing; package signatures are included in the database where supported.
 
-CI and GitHub Pages must never receive a signing key, PIN, recovery material, YubiKey access, or signing capability. Do not add these values to GitHub Secrets.
+CI and GitHub Pages must never receive a signing key, PIN, recovery material, YubiKey access, OIDC credential, or signing capability. Do not add these values to GitHub Secrets.
 
 ## Recovery and revocation
 

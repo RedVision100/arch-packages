@@ -2,20 +2,26 @@
 
 ## Boundaries
 
-The source repository contains package recipes, documentation, static validation, and lightweight release provenance. It never contains generated packages, repository databases, detached signatures, private keys, PINs, recovery material, or Budget artifacts/source.
+The source repository contains package recipes, centralized GitHub Actions build infrastructure, documentation, static validation, and lightweight release provenance. It never contains generated packages, repository databases, detached signatures, private keys, PINs, recovery material, or Budget artifacts/source.
 
 The eventual public distribution endpoint is a separate GitHub Pages deployment artifact for `redvision/x86_64`. Pages is an availability transport, not a trust anchor. Pacman verifies package and database signatures using a client-trusted public key.
+
+## Centralized CI build boundary
+
+`arch-packages` is the central public CI infrastructure for approved public package recipes. The initial Ghostty build uses a manual-only workflow on a GitHub-hosted `ubuntu-24.04` runner and an immutable-digest-pinned official Arch `base-devel` container. The workflow validates an exact packaging commit, checks out that commit without persisted credentials, builds as a non-root user, and records nonsecret evidence.
+
+The reusable workflow accepts only an explicit package allowlist. Ghostty is the only enabled target. Encrypted Linux Backup may be added after its approved package recipe exists. Budget remains private: this public repository must not contain Budget source, artifacts, release metadata, or a workflow that exposes it.
+
+CI performs no signing, installation, deployment, release publication, or Pages publication. It holds no secrets, OpenPGP keys, YubiKey access, PINs, recovery material, OIDC permission, or release/deployment permission. GitHub Actions artifacts are unsigned build evidence, not packages approved for installation or distribution.
 
 ## Build and release sequence
 
 1. Review the exact approved application commit and immutable packaging revision.
-2. Build once in an approved clean Arch chroot; retain nonsecret build evidence.
-3. Perform package metadata and appropriate validation. A reproducibility claim requires separate evidence; one clean build alone is not independent reproducibility verification.
-4. The owner reviews the exact release manifest, checksums, provenance, and validation record.
+2. Manually dispatch one approved clean Arch CI build for the exact packaging commit; retain nonsecret logs, resources, checksums, provenance, and validation evidence.
+3. Perform package metadata and appropriate validation. A reproducibility claim requires separate evidence; one clean build against rolling Arch repositories alone is not independent bit-for-bit reproducibility verification.
+4. The owner reviews the exact unsigned artifacts, checksums, provenance, validation record, and manual installation/rollback acceptance.
 5. Only after explicit approval, the owner signs each package and the repository database locally with the approved YubiKey-backed signing setup.
 6. Publish the signed package set, database, signatures, and manifest as a Pages deployment artifact after separate explicit approval.
-
-GitHub Actions may eventually perform steps 1–3 without signing or publishing authority. It must contain no private signing material.
 
 ## Retention
 

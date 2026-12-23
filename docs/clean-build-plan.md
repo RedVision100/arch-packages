@@ -1,37 +1,43 @@
-# Clean-build plan (not yet approved for execution)
+# Clean-build plan and local investigation record
 
-## Host tooling
+## Local build status
 
-The required host package is `devtools`, which provides the clean-chroot build workflow. Install `namcap` with it for package analysis of the first build; it is small and catches Arch packaging defects that shell and `.SRCINFO` checks cannot.
+Local Ghostty compilation is closed. Four authorized clean-build attempts produced no package artifacts. Attempts three and four both reached `251/255` Zig build steps, then the kernel global OOM killer terminated Zig/Clang while compiling glslang `SPIRV/doc.cpp`.
 
-Exact proposed command, pending owner approval:
+The fourth attempt used the explicit `zig build -j1` correction in packaging commit `b723287063a6587486566174fa93c51faf3c16e8`; it still exhausted host memory and swap. No further local build, swap, zram, compiler-setting, or system-configuration change is authorized.
 
-```sh
-sudo pacman -S --needed devtools namcap
-```
+Retained nonsecret evidence is under `release-artifacts/ghostty/x86_64/1.4.1.r6.g5245f09-1/`:
 
-Do not install `pandoc-cli`, Zig, or application build dependencies on the host for this workflow. `makechrootpkg` installs declared `makedepends` in the clean chroot.
+- `build-attempt-1-prepare-failure.log`
+- `build-attempt-2.log`
+- `build-attempt-3.log`
+- `build-attempt-4-invocation-failure.log`
+- `build-attempt-4.log`
 
-## Resources
+The base chroot, working chroots, source cache, and diagnostic artifacts remain retained pending separate cleanup approval. Generated packages and repository databases remain excluded from Git history.
 
-- Clean chroot: `/var/lib/archbuild/extra-x86_64/root`
-- Work/build location: `packages/ghostty/` through `makechrootpkg`
-- Unsigned artifact destination after validation: `release-artifacts/ghostty/x86_64/1.4.1.r6.g5245f09-1/`
-- Reserve: 25 GiB free disk for the base chroot, package cache, source/dependency cache, work tree, and artifacts.
-- Host capacity at plan time: 816 GiB free under `/home` and `/var`.
-- Expected memory: plan for 8 GiB RAM plus swap; use one build job initially on the 4-CPU host. Current physical RAM is 7.2 GiB with 12 GiB swap free, so do not increase parallelism until the first build has measured peak use.
-- Estimated duration: 45–120 minutes for the first clean build, dominated by chroot creation and Ghostty's 40 pinned Zig dependency downloads. This is an estimate, not a measured build result.
+## Superseded local workflow
 
-## Source sufficiency findings
+The local clean-chroot workflow used `devtools`, `namcap`, `/var/lib/archbuild/extra-x86_64/root`, and `makechrootpkg`. It was an approved diagnostic path, not a release. It must not be retried without a new owner decision.
 
-The pinned source archive has no Git submodule entries; its `.gitmodules` file is empty. It includes `build.zig`, `build.zig.zon`, the Linux resources, license, and `nix/build-support/fetch-zig-cache.sh`. The build script declares version `1.4.1-dev` and minimum Zig `0.17.0`; the package passes its explicit `-Dversion-string`, so it does not require `.git` metadata for versioning.
+Its source integrity findings remain applicable: the pinned Ghostty archive has no Git submodule entries, carries the required build metadata, and declares pinned Zig dependencies. The PKGBUILD continues to pin the upstream commit and archive SHA256 checksum.
 
-The source contains 40 pinned Zig dependency URLs and matching indexed hashes. During `prepare()`, the included fetch script downloads them into an isolated Zig system cache; the subsequent build uses that cache. Network availability is therefore required for the dependency-fetch step, but not because of unpinned Git submodules.
+## Centralized GitHub Actions path
 
-## First-build validation sequence
+The repository is the central public CI infrastructure for approved public package recipes. The initial Ghostty workflow is manual-only and builds the exact owner-supplied 40-character packaging commit on a GitHub-hosted `ubuntu-24.04` runner inside a digest-pinned official Arch `base-devel` container.
 
-1. Create/update the clean chroot with `devtools`.
-2. Run one clean x86_64 build only; do not sign, install, or publish its outputs.
-3. Run `namcap` against the generated packages and compare package file lists/metadata with the installed official package identity requirements.
-4. Record nonsecret build environment, source/recipe revisions, checksums, package metadata, and validation results.
-5. Present artifacts and evidence for owner approval before any signing or release action.
+The CI job is an unsigned evidence build only. It:
+
+1. validates the package allowlist and dispatch inputs, requiring the requested packaging commit to equal the trusted workflow revision;
+2. verifies the checked-out packaging commit and clean tree;
+3. records runner resources and Arch toolchain/dependency inventories;
+4. installs the reviewed Ghostty dependency allowlist in the ephemeral container, then performs `makepkg --verifysource` and one clean non-root `makepkg --nodeps` build;
+5. records logs and resource samples even on failure;
+6. validates successful split packages with package metadata, contents, `.SRCINFO`, and `namcap` checks;
+7. uploads unsigned packages, SHA256 checksums, validation output, and provenance for 14 days.
+
+No CI cache, retry loop, signing key, secret, deployment credential, installation, release publication, or Pages deployment is allowed. CI uses rolling Arch repositories, so a successful build is not a bit-for-bit reproducibility claim.
+
+## First successful CI-build follow-up
+
+After a successful workflow run, the owner reviews the unsigned artifacts, checksums, provenance, and validation reports. Installation and rollback acceptance remain manual and require separate owner approval. Local YubiKey-backed signing and any signed repository publication remain separate approval gates.
