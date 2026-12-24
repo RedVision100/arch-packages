@@ -95,6 +95,7 @@ package_ghostty-shell-integration() {
   cd "$_source_dir"
   install -d "$pkgdir/usr/share/ghostty/shell-integration"
   cp -r build/usr/share/ghostty/shell-integration/* "$pkgdir/usr/share/ghostty/shell-integration/"
+  install -Dm0644 -t "$pkgdir/usr/share/licenses/$pkgname/" LICENSE
 }
 
 package_ghostty-terminfo() {
@@ -103,6 +104,7 @@ package_ghostty-terminfo() {
   cd "$_source_dir"
   install -d "$pkgdir/usr/share/terminfo"
   cp -r build/usr/share/terminfo/x "$pkgdir/usr/share/terminfo/"
+  install -Dm0644 -t "$pkgdir/usr/share/licenses/$pkgname/" LICENSE
 }
 
 package_ghostty-nautilus() {
