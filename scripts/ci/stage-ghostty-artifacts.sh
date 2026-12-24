@@ -10,6 +10,7 @@ output_dir=$1
 release_dir=$2
 workspace=${GITHUB_WORKSPACE:?GITHUB_WORKSPACE is required}
 package_dir="$output_dir/packages"
+source "$(dirname -- "${BASH_SOURCE[0]}")/process-lifecycle.sh"
 
 require_workspace_directory() {
   local path=$1 expected=$2
@@ -27,28 +28,13 @@ require_workspace_directory() {
   }
 }
 
-builder_pids() {
-  local builder_uid=$1 proc uid
-  for proc in /proc/[0-9]*; do
-    uid=$(awk '/^Uid:/ {print $2; exit}' "$proc/status" 2>/dev/null || true)
-    [[ $uid == "$builder_uid" ]] && printf '%s\n' "${proc##*/}"
-  done
-}
-
 ensure_builder_is_stopped() {
-  local builder_uid pid
+  local builder_uid unresolved
   builder_uid=$(id -u builder 2>/dev/null) || return 0
 
-  while IFS= read -r pid; do
-    kill -TERM "$pid" 2>/dev/null || true
-  done < <(builder_pids "$builder_uid")
-  sleep 1
-  while IFS= read -r pid; do
-    kill -KILL "$pid" 2>/dev/null || true
-  done < <(builder_pids "$builder_uid")
-
-  if [[ -n $(builder_pids "$builder_uid") ]]; then
+  if ! unresolved=$(terminate_builder_processes "$builder_uid"); then
     printf 'builder process survived termination\n' >&2
+    printf 'unresolved builder process: pid\tstate\tppid\tname\n%s\n' "$unresolved" >&2
     exit 2
   fi
 }

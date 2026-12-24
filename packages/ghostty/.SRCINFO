@@ -32,6 +32,7 @@ pkgbase = ghostty
 	depends = wayland
 	depends = libwayland-client.so
 	depends = zlib
+	options = !debug
 	source = ghostty-1.4.1.r6.g5245f09.tar.gz::https://github.com/RedVision100/ghostty/archive/5245f09fd517d5d8b63f7a5604aed66de3b1dbfd.tar.gz
 	sha256sums = 8e8db9626297cf98ce283686e15aeaff69fb3c12f179467f14ce562c5261fb05
 

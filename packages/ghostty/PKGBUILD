@@ -31,6 +31,10 @@ _commit=5245f09fd517d5d8b63f7a5604aed66de3b1dbfd
 _source_dir="$pkgbase-$_commit"
 source=("$pkgbase-$pkgver.tar.gz::$url/archive/$_commit.tar.gz")
 sha256sums=('8e8db9626297cf98ce283686e15aeaff69fb3c12f179467f14ce562c5261fb05')
+# The CI container enables debug and strip by default, which would otherwise
+# create an unintended ghostty-debug split package. This release ships only
+# the four explicit pkgname entries above.
+options=(!debug)
 
 prepare() {
   local zigdir="$srcdir/zig-global-cache" f d n
