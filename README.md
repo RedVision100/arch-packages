@@ -24,4 +24,4 @@ Pacman resolves a package from the first configured repository that contains its
 - The owner manually verifies intended artifacts, installation and rollback acceptance, then signs packages plus repository metadata locally with the approved YubiKey-backed key.
 - Publication requires a separate explicit owner approval for the exact release manifest and artifact hashes.
 
-Read `docs/` before implementing or releasing.
+Read `docs/` before implementing or releasing. The deferred [signing and distribution design](docs/signing-distribution-design.md) defines the required trust, recovery, retention, and approval gates.

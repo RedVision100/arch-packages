@@ -16,9 +16,11 @@ Before an owner accepts an unsigned CI artifact, review the exact packaging comm
 
 Installation remains a separate manual acceptance step after artifact review. Test the intended package set and the removal/rollback procedure in an owner-approved environment before release signing. Do not install artifacts automatically from CI and do not configure `[redvision]` before the signing and repository-publication approvals.
 
+After replacing Ghostty packages, terminate any existing Ghostty GTK single-instance process and launch it again before feature acceptance. A process whose executable resolves as `/usr/bin/ghostty (deleted)` continues running the prior binary and can make newly installed actions appear unavailable. This is a stale-process lifecycle condition, not evidence of a package or feature defect.
+
 ## Signing model
 
-Packages and the repository database are signed locally by the owner using the separately approved YubiKey-backed OpenPGP setup. `repo-add` will be used with signature verification and database signing; package signatures are included in the database where supported.
+Packages and the repository database are signed locally by the owner only after the separately approved YubiKey-backed OpenPGP setup has a verified signing-capable key or signing subkey. A YubiKey containing authentication-only material is not sufficient. `repo-add` will be used with signature verification and database signing; package signatures are included in the database where supported. See [signing and distribution design](signing-distribution-design.md).
 
 CI and GitHub Pages must never receive a signing key, PIN, recovery material, YubiKey access, OIDC credential, or signing capability. Do not add these values to GitHub Secrets.
 
