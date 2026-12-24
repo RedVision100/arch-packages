@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# -ne 2 ]]; then
-  printf 'usage: %s <trusted-source-directory> <output-directory>\n' "$0" >&2
+if [[ $# -lt 2 || $# -gt 3 ]]; then
+  printf 'usage: %s <trusted-source-directory> <output-directory> [ghostty|validation-fixture]\n' "$0" >&2
   exit 2
 fi
 
 source_dir=$1
 output_dir=$2
+build_mode=${3:-ghostty}
 workspace=${GITHUB_WORKSPACE:?GITHUB_WORKSPACE is required}
 build_source_dir="$output_dir/build-source"
 verified_inputs="$workspace/verified-inputs.txt"
@@ -81,27 +82,38 @@ chmod 0600 -- "$verified_inputs"
 # builder. Only the Git-free copy below is writable during compilation.
 chmod -R go-rwx -- "$source_dir"
 
-pacman -S --needed --noconfirm \
-  namcap \
-  blueprint-compiler \
-  pandoc-cli \
-  zig \
-  bzip2 \
-  fontconfig \
-  freetype2 \
-  glibc \
-  glib2 \
-  gtk4 \
-  gtk4-layer-shell \
-  libx11 \
-  harfbuzz \
-  libadwaita \
-  libpng \
-  nautilus-python \
-  oniguruma \
-  pixman \
-  wayland \
-  zlib
+case $build_mode in
+  ghostty)
+    pacman -S --needed --noconfirm \
+      namcap \
+      blueprint-compiler \
+      pandoc-cli \
+      zig \
+      bzip2 \
+      fontconfig \
+      freetype2 \
+      glibc \
+      glib2 \
+      gtk4 \
+      gtk4-layer-shell \
+      libx11 \
+      harfbuzz \
+      libadwaita \
+      libpng \
+      nautilus-python \
+      oniguruma \
+      pixman \
+      wayland \
+      zlib
+    ;;
+  validation-fixture)
+    pacman -S --needed --noconfirm namcap
+    ;;
+  *)
+    printf 'unsupported build mode: %s\n' "$build_mode" >&2
+    exit 2
+    ;;
+esac
 
 if ! id -u builder >/dev/null 2>&1; then
   useradd --create-home --shell /bin/bash builder

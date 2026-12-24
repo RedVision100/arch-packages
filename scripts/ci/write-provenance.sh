@@ -94,6 +94,9 @@ fi
   printf 'checkout_action_sha=11d5960a326750d5838078e36cf38b85af677262\n'
   printf 'upload_artifact_action_sha=ea165f8d65b6e75b540449e92b4886f43607fa02\n'
   printf 'package_jobs=%s\n' "${PACKAGE_JOBS:?PACKAGE_JOBS is required}"
+  if [[ ${SYNTHETIC_FIXTURE:-false} == true ]]; then
+    printf 'synthetic_fixture=true\n'
+  fi
   printf 'trusted_pkbuild_sha256='; sha256sum "$package_dir/PKGBUILD" | awk '{print $1}'
   printf 'trusted_srcinfo_sha256='; sha256sum "$package_dir/.SRCINFO" | awk '{print $1}'
   printf 'runner_os=%s\n' "${RUNNER_OS:?RUNNER_OS is required}"

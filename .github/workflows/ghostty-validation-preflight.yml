@@ -1,0 +1,151 @@
+name: Ghostty validation preflight
+
+on:
+  workflow_dispatch:
+    inputs:
+      packaging_commit:
+        description: Exact lowercase 40-character arch-packages commit to validate.
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    name: Synthetic Ghostty validation preflight
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container:
+      image: docker.io/library/archlinux@sha256:754e5935939a70ad97ee24578ecab61bd0d04575d9d6ad0a4063bda57c825d36
+    defaults:
+      run:
+        shell: bash
+    env:
+      OUTPUT_DIR: ${{ github.workspace }}/output
+      REQUESTED_PACKAGING_COMMIT: ${{ inputs.packaging_commit }}
+      PACKAGE_JOBS: '1'
+      TRUSTED_WORKFLOW_SHA: ${{ github.workflow_sha }}
+      SYNTHETIC_FIXTURE: 'true'
+      ARCH_IMAGE_INDEX_DIGEST: sha256:754e5935939a70ad97ee24578ecab61bd0d04575d9d6ad0a4063bda57c825d36
+      ARCH_IMAGE_AMD64_MANIFEST_DIGEST: sha256:9ab5aada7a50a0605f5ec839d8f8ea9213b64739cc9a0e4785d63f3b076eff28
+
+    steps:
+      - name: Bootstrap Git prerequisites
+        run: |
+          pacman-key --init
+          pacman-key --populate archlinux
+          pacman -Syu --noconfirm git
+          command -v git
+          git --version
+
+      - name: Check out trusted workflow scripts
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: ci-trusted
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Validate preflight inputs
+        env:
+          INPUT_PACKAGING_COMMIT: ${{ inputs.packaging_commit }}
+        run: |
+          "$GITHUB_WORKSPACE/ci-trusted/scripts/ci/validate-inputs.sh" \
+            ghostty "$INPUT_PACKAGING_COMMIT" 1
+
+      - name: Initialize protected diagnostics
+        run: |
+          "$GITHUB_WORKSPACE/ci-trusted/scripts/ci/initialize-diagnostics.sh"
+          printf 'synthetic_fixture=true\nproduction_release_authorized=false\n' \
+            >"$GITHUB_WORKSPACE/diagnostics/preflight-fixture.txt"
+          chown root:root "$GITHUB_WORKSPACE/diagnostics/preflight-fixture.txt"
+          chmod 0600 "$GITHUB_WORKSPACE/diagnostics/preflight-fixture.txt"
+
+      - name: Check out exact packaging commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.packaging_commit }}
+          path: source
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify exact clean packaging checkout
+        run: |
+          test "$REQUESTED_PACKAGING_COMMIT" = "$TRUSTED_WORKFLOW_SHA"
+          test "$(git -C "$GITHUB_WORKSPACE/source" rev-parse HEAD)" = "$REQUESTED_PACKAGING_COMMIT"
+          git -C "$GITHUB_WORKSPACE/source" diff --check
+          test -z "$(git -C "$GITHUB_WORKSPACE/source" status --porcelain)"
+          test -f "$GITHUB_WORKSPACE/source/packages/ghostty/PKGBUILD"
+          test -f "$GITHUB_WORKSPACE/source/packages/ghostty/.SRCINFO"
+
+      - name: Bootstrap validation-fixture container
+        run: |
+          "$GITHUB_WORKSPACE/ci-trusted/scripts/ci/bootstrap-arch.sh" \
+            "$GITHUB_WORKSPACE/source" "$OUTPUT_DIR" validation-fixture
+
+      - name: Build synthetic validation fixtures
+        id: build_fixture
+        run: |
+          "$GITHUB_WORKSPACE/ci-trusted/scripts/ci/build-validation-fixtures.sh" "$OUTPUT_DIR"
+
+      - name: Stage protected synthetic package candidates
+        id: stage_artifacts
+        if: ${{ steps.build_fixture.outcome == 'success' }}
+        run: |
+          "$GITHUB_WORKSPACE/ci-trusted/scripts/ci/stage-ghostty-artifacts.sh" \
+            "$OUTPUT_DIR" "$GITHUB_WORKSPACE/release-packages"
+
+      - name: Validate synthetic package candidates
+        id: validate_artifacts
+        if: ${{ steps.stage_artifacts.outcome == 'success' }}
+        run: |
+          "$GITHUB_WORKSPACE/ci-trusted/scripts/ci/validate-ghostty-artifacts.sh" \
+            "$GITHUB_WORKSPACE/source" "$OUTPUT_DIR/build-source" "$OUTPUT_DIR"
+
+      - name: Write preflight provenance
+        id: provenance
+        if: ${{ always() }}
+        run: |
+          "$GITHUB_WORKSPACE/ci-trusted/scripts/ci/write-provenance.sh" \
+            "$GITHUB_WORKSPACE/source" "$OUTPUT_DIR" \
+            "$ARCH_IMAGE_INDEX_DIGEST" "$ARCH_IMAGE_AMD64_MANIFEST_DIGEST"
+
+      - name: Record synthetic upload-gate inputs
+        if: ${{ always() }}
+        env:
+          BUILD_OUTCOME: ${{ steps.build_fixture.outcome }}
+          STAGE_OUTCOME: ${{ steps.stage_artifacts.outcome }}
+          VALIDATION_OUTCOME: ${{ steps.validate_artifacts.outcome }}
+          PROVENANCE_COMPLETE: ${{ steps.provenance.outputs.complete }}
+        run: |
+          {
+            printf 'synthetic_fixture=true\n'
+            printf 'production_release_authorized=false\n'
+            printf 'build_outcome=%s\n' "$BUILD_OUTCOME"
+            printf 'stage_outcome=%s\n' "$STAGE_OUTCOME"
+            printf 'validation_outcome=%s\n' "$VALIDATION_OUTCOME"
+            printf 'provenance_complete=%s\n' "$PROVENANCE_COMPLETE"
+            if [[ $BUILD_OUTCOME == success && $STAGE_OUTCOME == success && $VALIDATION_OUTCOME == success && $PROVENANCE_COMPLETE == true ]]; then
+              printf 'logical_production_upload_gate=true\n'
+            else
+              printf 'logical_production_upload_gate=false\n'
+            fi
+          } >"$GITHUB_WORKSPACE/diagnostics/preflight-upload-gate.txt"
+          chown root:root "$GITHUB_WORKSPACE/diagnostics/preflight-upload-gate.txt"
+          chmod 0600 "$GITHUB_WORKSPACE/diagnostics/preflight-upload-gate.txt"
+
+      - name: Collect protected diagnostic evidence
+        if: ${{ always() }}
+        run: |
+          "$GITHUB_WORKSPACE/ci-trusted/scripts/ci/collect-diagnostics.sh" \
+            "$OUTPUT_DIR" "$GITHUB_WORKSPACE/release-packages" "$GITHUB_WORKSPACE/diagnostics"
+
+      - name: Upload synthetic preflight diagnostics
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ghostty-validation-preflight-${{ inputs.packaging_commit }}-diagnostics
+          path: ${{ github.workspace }}/diagnostics
+          if-no-files-found: error
+          retention-days: 14
