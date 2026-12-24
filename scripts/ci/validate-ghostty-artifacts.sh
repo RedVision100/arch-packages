@@ -14,6 +14,7 @@ trusted_package_dir="$trusted_source_dir/packages/ghostty"
 package_dir="$build_source_dir/packages/ghostty"
 validation_dir="$workspace/validation"
 validator_report_dir="$workspace/validator-reports"
+validator_work_dir="$workspace/validator-work"
 release_dir="$workspace/release-packages"
 package_dir_out="$release_dir"
 
@@ -25,10 +26,16 @@ package_dir_out="$release_dir"
   printf 'validator report directory must be absent before validation\n' >&2
   exit 2
 }
+[[ ! -e $validator_work_dir && ! -L $validator_work_dir ]] || {
+  printf 'validator work directory must be absent before validation\n' >&2
+  exit 2
+}
 install -d -m 0700 -- "$validation_dir"
 chown root:root -- "$validation_dir"
 install -d -m 0700 -- "$validator_report_dir"
 chown validator:validator -- "$validator_report_dir"
+install -d -m 0700 -- "$validator_work_dir/home" "$validator_work_dir/build" "$validator_work_dir/sources" "$validator_work_dir/packages" "$validator_work_dir/logs" "$validator_work_dir/cache" "$validator_work_dir/tmp"
+chown -R validator:validator -- "$validator_work_dir"
 
 [[ $trusted_source_dir == "$workspace/source" && -d $trusted_source_dir && ! -L $trusted_source_dir && $(realpath -e -- "$trusted_source_dir") == "$workspace/source" ]] || {
   printf 'unsafe trusted source path\n' >&2
@@ -84,22 +91,18 @@ ensure_validator_is_stopped() {
   }
 }
 
-run_as_builder() {
-  # shellcheck disable=SC2016
-  runuser -u builder -- env -i \
-    HOME=/home/builder \
-    PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
-    LANG=C.UTF-8 \
-    LC_ALL=C.UTF-8 \
-    bash -c 'cd -- "$1" && makepkg --printsrcinfo' bash "$package_dir"
-}
-
 run_as_validator() {
   runuser -u validator -- env -i \
-    HOME=/home/validator \
+    HOME="$validator_work_dir/home" \
     PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
     LANG=C.UTF-8 \
     LC_ALL=C.UTF-8 \
+    BUILDDIR="$validator_work_dir/build" \
+    SRCDEST="$validator_work_dir/sources" \
+    PKGDEST="$validator_work_dir/packages" \
+    LOGDEST="$validator_work_dir/logs" \
+    XDG_CACHE_HOME="$validator_work_dir/cache" \
+    TMPDIR="$validator_work_dir/tmp" \
     "$@"
 }
 
@@ -110,7 +113,7 @@ if [[ $actual_names != "$expected_names" ]]; then
   exit 1
 fi
 
-run_as_builder >"$validation_dir/generated.SRCINFO"
+run_as_validator bash -c 'cd -- "$1" && makepkg --printsrcinfo' bash "$package_dir" >"$validation_dir/generated.SRCINFO"
 diff -u "$trusted_package_dir/.SRCINFO" "$validation_dir/generated.SRCINFO" >"$validation_dir/srcinfo-consistency.diff"
 
 namcap_errors=0

@@ -67,6 +67,19 @@ if (( ${#missing_inputs[@]} != 0 )); then
   exit 0
 fi
 
+# A successful protected staging step without validation checksums is an
+# incomplete package evidence set, not a provenance-generation error. Record
+# it explicitly so the upload gate remains closed through complete=false.
+if [[ -d $release_dir && ! -L $release_dir ]] && compgen -G "$release_dir/*.pkg.tar.*" >/dev/null && [[ ! -f "$release_dir/SHA256SUMS" || -L "$release_dir/SHA256SUMS" ]]; then
+  {
+    printf 'provenance_state=incomplete\n'
+    printf 'missing_input=release-packages/SHA256SUMS\n'
+  } >"$provenance"
+  cp --no-dereference -- "$provenance" "$status_file"
+  printf 'complete=false\n' >>"${GITHUB_OUTPUT:?GITHUB_OUTPUT is required}"
+  exit 0
+fi
+
 {
   printf 'provenance_state=complete\n'
   printf 'generated_at_utc='; date --utc --iso-8601=seconds

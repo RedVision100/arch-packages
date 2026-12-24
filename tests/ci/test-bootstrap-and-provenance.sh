@@ -49,4 +49,35 @@ grep -Fxq 'missing_input=source' "$early_workspace/provenance/provenance.txt"
 grep -Fxq 'missing_input=output' "$early_workspace/provenance/provenance.txt"
 grep -Fxq 'complete=false' "$early_output"
 
+# If protected candidates were staged but validation did not produce their
+# checksums, provenance must be explicit incomplete evidence rather than a
+# secondary failure. The upload gate then remains closed via complete=false.
+checksum_workspace="$work_dir/missing-checksums"
+checksum_source="$checksum_workspace/source"
+checksum_output="$checksum_workspace/output"
+checksum_release="$checksum_workspace/release-packages"
+checksum_github_output="$checksum_workspace/github-output"
+mkdir -p -- "$checksum_source/packages/ghostty" "$checksum_output" "$checksum_release"
+printf 'pkgbase=ghostty\n' >"$checksum_source/packages/ghostty/PKGBUILD"
+printf 'pkgbase = ghostty\n' >"$checksum_source/packages/ghostty/.SRCINFO"
+git -C "$checksum_source" init -q
+git -C "$checksum_source" add packages
+git -C "$checksum_source" -c user.name=test -c user.email=test@example.invalid commit -qm test
+checksum_commit=$(git -C "$checksum_source" rev-parse HEAD)
+printf 'verified_packaging_commit=%s\n' "$checksum_commit" >"$checksum_workspace/verified-inputs.txt"
+: >"$checksum_release/ghostty-1-1-x86_64.pkg.tar.zst"
+GITHUB_WORKSPACE="$checksum_workspace" \
+GITHUB_REPOSITORY=RedVision100/arch-packages \
+GITHUB_WORKFLOW_REF=RedVision100/arch-packages/.github/workflows/reusable-arch-package-build.yml@refs/heads/main \
+GITHUB_WORKFLOW_SHA="$checksum_commit" \
+REQUESTED_PACKAGING_COMMIT="$checksum_commit" \
+PACKAGE_JOBS=1 \
+RUNNER_OS=Linux \
+RUNNER_ARCH=X64 \
+GITHUB_OUTPUT="$checksum_github_output" \
+unshare -Ur -- bash "$provenance_script" "$checksum_source" "$checksum_output" sha256:index sha256:amd64
+grep -Fxq 'provenance_state=incomplete' "$checksum_workspace/provenance/provenance.txt"
+grep -Fxq 'missing_input=release-packages/SHA256SUMS' "$checksum_workspace/provenance/provenance.txt"
+grep -Fxq 'complete=false' "$checksum_github_output"
+
 printf 'bootstrap and incomplete-provenance tests passed\n'
