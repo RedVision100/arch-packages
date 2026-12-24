@@ -106,15 +106,24 @@ run_as_validator() {
     "$@"
 }
 
-actual_names=$(run_as_validator pacman -Qqp "${packages[@]}" | LC_ALL=C sort)
+if ! actual_names=$(run_as_validator pacman -Qqp "${packages[@]}" | LC_ALL=C sort); then
+  printf 'validator package-name inspection failed\n' >&2
+  exit 1
+fi
 expected_names=$'ghostty\nghostty-nautilus\nghostty-shell-integration\nghostty-terminfo'
 if [[ $actual_names != "$expected_names" ]]; then
   printf 'unexpected Ghostty split-package set:\n%s\n' "$actual_names" >&2
   exit 1
 fi
 
-run_as_validator bash -c 'cd -- "$1" && makepkg --printsrcinfo' bash "$package_dir" >"$validation_dir/generated.SRCINFO"
-diff -u "$trusted_package_dir/.SRCINFO" "$validation_dir/generated.SRCINFO" >"$validation_dir/srcinfo-consistency.diff"
+if ! run_as_validator bash -c 'cd -- "$1" && makepkg --printsrcinfo' bash "$package_dir" >"$validation_dir/generated.SRCINFO"; then
+  printf 'validator could not generate .SRCINFO\n' >&2
+  exit 1
+fi
+if ! diff -u "$trusted_package_dir/.SRCINFO" "$validation_dir/generated.SRCINFO" >"$validation_dir/srcinfo-consistency.diff"; then
+  printf 'generated .SRCINFO differs from the trusted recipe; see validation/srcinfo-consistency.diff\n' >&2
+  exit 1
+fi
 
 namcap_errors=0
 for package in "${packages[@]}"; do
@@ -122,8 +131,14 @@ for package in "${packages[@]}"; do
   metadata_report="$validator_report_dir/$name.metadata.txt"
   contents_report="$validator_report_dir/$name.contents.txt"
   namcap_report="$validator_report_dir/$name.namcap.txt"
-  run_as_validator bash -c 'pacman -Qip -- "$1" > "$2"' bash "$package" "$metadata_report"
-  run_as_validator bash -c 'pacman -Qlp -- "$1" > "$2"' bash "$package" "$contents_report"
+  if ! run_as_validator bash -c 'pacman -Qip -- "$1" > "$2"' bash "$package" "$metadata_report"; then
+    printf 'validator package-metadata inspection failed for %s\n' "$name" >&2
+    exit 1
+  fi
+  if ! run_as_validator bash -c 'pacman -Qlp -- "$1" > "$2"' bash "$package" "$contents_report"; then
+    printf 'validator package-contents inspection failed for %s\n' "$name" >&2
+    exit 1
+  fi
   if run_as_validator bash -c 'namcap -- "$1" > "$2" 2>&1' bash "$package" "$namcap_report"; then
     namcap_status=0
   else
@@ -170,4 +185,7 @@ if (( namcap_errors != 0 )); then
   printf 'namcap reported error findings or failed to run\n' >&2
   exit 1
 fi
-sha256sum "${packages[@]}" | LC_ALL=C sort >"$release_dir/SHA256SUMS"
+if ! sha256sum "${packages[@]}" | LC_ALL=C sort >"$release_dir/SHA256SUMS"; then
+  printf 'protected package checksum generation failed\n' >&2
+  exit 1
+fi

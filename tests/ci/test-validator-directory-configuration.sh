@@ -38,4 +38,17 @@ if grep -Fq 'run_as_builder' "$validation_script"; then
   exit 1
 fi
 
+# Production validation intentionally requires byte-for-byte equality. The
+# checked-in Ghostty .SRCINFO must therefore retain makepkg's final newline.
+ghostty_generated="$work_dir/ghostty-generated.SRCINFO"
+(cd "$repo_root/packages/ghostty" && makepkg --printsrcinfo >"$ghostty_generated")
+cmp -s "$repo_root/packages/ghostty/.SRCINFO" "$ghostty_generated" || {
+  printf 'tracked Ghostty .SRCINFO is not byte-for-byte makepkg output\n' >&2
+  exit 1
+}
+
+# A failed strict comparison needs a bounded diagnosis in the Actions log;
+# its detailed diff remains protected validation evidence.
+grep -Fq 'generated .SRCINFO differs from the trusted recipe; see validation/srcinfo-consistency.diff' "$validation_script"
+
 printf 'validator directory configuration tests passed\n'
