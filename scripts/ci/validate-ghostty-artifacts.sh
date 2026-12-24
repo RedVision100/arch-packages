@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2016 # bash -c snippets expand positional arguments in the child shell.
 set -euo pipefail
 
 if [[ $# -ne 3 ]]; then
@@ -130,7 +131,10 @@ for package in "${packages[@]}"; do
   name=$(basename -- "$package")
   metadata_report="$validator_report_dir/$name.metadata.txt"
   contents_report="$validator_report_dir/$name.contents.txt"
-  namcap_report="$validator_report_dir/$name.namcap.txt"
+  namcap_stdout_report="$validator_report_dir/$name.namcap.stdout.txt"
+  namcap_stderr_report="$validator_report_dir/$name.namcap.stderr.txt"
+  namcap_status_report="$validator_report_dir/$name.namcap-status.txt"
+  namcap_disposition_report="$validator_report_dir/$name.namcap-disposition.txt"
   if ! run_as_validator bash -c 'pacman -Qip -- "$1" > "$2"' bash "$package" "$metadata_report"; then
     printf 'validator package-metadata inspection failed for %s\n' "$name" >&2
     exit 1
@@ -139,15 +143,15 @@ for package in "${packages[@]}"; do
     printf 'validator package-contents inspection failed for %s\n' "$name" >&2
     exit 1
   fi
-  if run_as_validator bash -c 'namcap -- "$1" > "$2" 2>&1' bash "$package" "$namcap_report"; then
+  if run_as_validator bash -c 'namcap -- "$1" > "$2" 2> "$3"' bash "$package" "$namcap_stdout_report" "$namcap_stderr_report"; then
     namcap_status=0
   else
     namcap_status=$?
   fi
-  if grep -Eq '(^|[[:space:]])E:' "$namcap_report"; then
+  if grep -Eq '(^|[[:space:]])E:' "$namcap_stdout_report" "$namcap_stderr_report"; then
     classification=error
     namcap_errors=1
-  elif grep -Eq '(^|[[:space:]])W:' "$namcap_report"; then
+  elif grep -Eq '(^|[[:space:]])W:' "$namcap_stdout_report" "$namcap_stderr_report"; then
     classification=warning
   elif (( namcap_status != 0 )); then
     classification=tool-error
@@ -155,6 +159,8 @@ for package in "${packages[@]}"; do
   else
     classification=clean
   fi
+  printf '%s\n' "$namcap_status" >"$namcap_status_report"
+  printf '%s\n' "$classification" >"$namcap_disposition_report"
   printf '%s\t%s\n' "$name" "$classification" >>"$validator_report_dir/namcap-classification.txt"
 done
 
@@ -165,14 +171,32 @@ ensure_validator_is_stopped
 : >"$validation_dir/namcap-classification.txt"
 for package in "${packages[@]}"; do
   name=$(basename -- "$package")
-  for kind in metadata contents namcap; do
+  for kind in metadata contents; do
     report="$validator_report_dir/$name.$kind.txt"
     [[ -f $report && ! -L $report ]] || { printf 'unsafe validator report: %s\n' "$report" >&2; exit 2; }
     cat "$report" >>"$validation_dir/package-$kind.txt"
   done
+  namcap_stdout_report="$validator_report_dir/$name.namcap.stdout.txt"
+  namcap_stderr_report="$validator_report_dir/$name.namcap.stderr.txt"
+  namcap_status_report="$validator_report_dir/$name.namcap-status.txt"
+  namcap_disposition_report="$validator_report_dir/$name.namcap-disposition.txt"
+  for report in "$namcap_stdout_report" "$namcap_stderr_report" "$namcap_status_report" "$namcap_disposition_report"; do
+    [[ -f $report && ! -L $report ]] || { printf 'unsafe validator report: %s\n' "$report" >&2; exit 2; }
+  done
   printf '\n' >>"$validation_dir/package-metadata.txt"
   printf '\n' >>"$validation_dir/package-contents.txt"
-  printf '\n' >>"$validation_dir/namcap.txt"
+  {
+    printf 'Package: %s\n' "$name"
+    printf 'Namcap exit status: '
+    cat "$namcap_status_report"
+    printf 'Validation disposition: '
+    cat "$namcap_disposition_report"
+    printf 'Standard output:\n'
+    cat "$namcap_stdout_report"
+    printf 'Standard error:\n'
+    cat "$namcap_stderr_report"
+    printf '\n'
+  } >>"$validation_dir/namcap.txt"
 done
 [[ -f "$validator_report_dir/namcap-classification.txt" && ! -L "$validator_report_dir/namcap-classification.txt" ]] || {
   printf 'unsafe validator classification report\n' >&2
