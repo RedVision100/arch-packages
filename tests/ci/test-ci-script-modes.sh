@@ -12,9 +12,12 @@ mapfile -t invoked < <(
 
 expected=(
   scripts/ci/bootstrap-arch.sh
+  scripts/ci/collect-diagnostics.sh
+  scripts/ci/initialize-diagnostics.sh
   scripts/ci/monitor-resources.sh
   scripts/ci/probe-resources.sh
   scripts/ci/run-package-build.sh
+  scripts/ci/stage-ghostty-artifacts.sh
   scripts/ci/validate-ghostty-artifacts.sh
   scripts/ci/validate-inputs.sh
   scripts/ci/write-provenance.sh
@@ -28,8 +31,13 @@ fi
 
 for path in "${invoked[@]}"; do
   mode=$(git -C "$repo_root" ls-files --stage -- "$path" | awk '{print $1}')
-  if [[ $mode != 100755 ]]; then
-    printf '%s must be Git mode 100755; found %s\n' "$path" "${mode:-untracked}" >&2
+  if [[ -n $mode ]]; then
+    [[ $mode == 100755 ]] || {
+      printf '%s must be Git mode 100755; found %s\n' "$path" "$mode" >&2
+      exit 1
+    }
+  elif [[ ! -x "$repo_root/$path" ]]; then
+    printf '%s must be executable before it is staged\n' "$path" >&2
     exit 1
   fi
 done

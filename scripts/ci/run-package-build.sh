@@ -12,7 +12,7 @@ package_jobs=$3
 output_dir=$4
 
 case $source_dir in
-  "${GITHUB_WORKSPACE:?GITHUB_WORKSPACE is required}"/source) ;;
+  "${GITHUB_WORKSPACE:?GITHUB_WORKSPACE is required}"/output/build-source) ;;
   *)
     printf 'source directory is outside the trusted checkout location\n' >&2
     exit 2
@@ -48,6 +48,8 @@ run_as_builder() {
     SRCDEST="$output_dir/sources" \
     LOGDEST="$output_dir/logs" \
     BUILDDIR="$output_dir/build" \
+    XDG_CACHE_HOME="$output_dir/cache" \
+    TMPDIR="$output_dir/tmp" \
     "$@"
 }
 

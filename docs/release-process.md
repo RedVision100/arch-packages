@@ -8,7 +8,7 @@ The GitHub Actions workflow creates unsigned, time-limited build evidence only. 
 
 ## CI artifact handling
 
-The manual Ghostty workflow uploads unsigned packages, SHA256 checksums, provenance, resource reports, build logs, and validation output for 14 days. The owner must independently retain any evidence required beyond that period.
+The manual Ghostty workflow uploads unsigned packages, SHA256 checksums, provenance, resource reports, build logs, and validation output for 14 days. The builder receives a read-only recipe tree and dedicated makepkg working directories. Package archives are copied to a root-owned protected release directory, then inspected by an unprivileged validator and hashed there; the upload selects only those exact protected candidates. Diagnostics begin with an early protected status record and are later supplemented from an explicit, size-bounded regular-file allowlist; they never recursively include builder-owned source, cache, build, or package-staging trees. The owner must independently retain any evidence required beyond that period.
 
 Before an owner accepts an unsigned CI artifact, review the exact packaging commit, PKGBUILD and `.SRCINFO` hashes, source verification result, package metadata and contents, `namcap` classification, artifact checksums, and build provenance. CI uses a rolling Arch package set; its result is not a bit-for-bit reproducibility guarantee.
 

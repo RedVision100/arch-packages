@@ -14,6 +14,8 @@ The reusable workflow accepts only an explicit package allowlist. Ghostty is the
 
 CI performs no signing, installation, deployment, release publication, or Pages publication. It holds no secrets, OpenPGP keys, YubiKey access, PINs, recovery material, OIDC permission, or release/deployment permission. GitHub Actions artifacts are unsigned build evidence, not packages approved for installation or distribution.
 
+The trusted checkout and copied recipe tree remain root-owned and read-only to the builder; only supported makepkg source, build, cache, temporary, log, and package-output directories are builder-writable. After the non-root build exits, trusted root-owned CI scripts terminate remaining builder processes and accept only four regular Ghostty package archives with expected names. They copy candidates to a root-owned protected release directory, then run archive inspection and `namcap` as an unprivileged validator with read-only candidate access. Trusted scripts copy validator reports, generate checksums and provenance from the protected candidates, and upload only those files. Protected early diagnostic status is initialized before target checkout; later diagnostics are copied through a bounded regular-file allowlist into the same root-owned evidence directory. Source, cache, build, and package-staging trees are never recursively uploaded.
+
 ## Build and release sequence
 
 1. Review the exact approved application commit and immutable packaging revision.

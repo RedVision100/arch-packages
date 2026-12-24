@@ -82,7 +82,7 @@ package_ghostty() {
   rm -r "$pkgdir/usr/share/terminfo"
   rm -r "$pkgdir/usr/share/ghostty/shell-integration"
   rm -r "$pkgdir/usr/share/nautilus-python/"
-  rm -r "$pkgdir/usr/include" "$pkgdir/usr/lib/libghostty-vt."*
+  rm -rf -- "$pkgdir/usr/include" "$pkgdir/usr/lib"/libghostty-vt.*
 }
 
 package_ghostty-shell-integration() {

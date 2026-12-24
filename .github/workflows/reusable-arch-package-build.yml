@@ -63,6 +63,10 @@ jobs:
           "$GITHUB_WORKSPACE/ci-trusted/scripts/ci/validate-inputs.sh" \
             "$INPUT_PACKAGE" "$INPUT_PACKAGING_COMMIT" "$INPUT_PACKAGE_JOBS"
 
+      - name: Initialize protected diagnostics
+        run: |
+          "$GITHUB_WORKSPACE/ci-trusted/scripts/ci/initialize-diagnostics.sh"
+
       - name: Check out exact packaging commit
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -96,27 +100,34 @@ jobs:
       - name: Start resource monitor
         run: |
           "$GITHUB_WORKSPACE/ci-trusted/scripts/ci/monitor-resources.sh" "$OUTPUT_DIR" &
-          echo "$!" > "$OUTPUT_DIR/resource-monitor.pid"
+          echo "$!" > "$GITHUB_WORKSPACE/resource-monitor.pid"
 
       - name: Build unsigned package once
         id: build
         run: |
           "$GITHUB_WORKSPACE/ci-trusted/scripts/ci/run-package-build.sh" \
-            "$GITHUB_WORKSPACE/source" "${{ inputs.package }}" "$PACKAGE_JOBS" "$OUTPUT_DIR"
+            "$OUTPUT_DIR/build-source" "${{ inputs.package }}" "$PACKAGE_JOBS" "$OUTPUT_DIR"
+
+      - name: Stage protected Ghostty package candidates
+        id: stage_artifacts
+        if: ${{ steps.build.outcome == 'success' }}
+        run: |
+          "$GITHUB_WORKSPACE/ci-trusted/scripts/ci/stage-ghostty-artifacts.sh" \
+            "$OUTPUT_DIR" "$GITHUB_WORKSPACE/release-packages"
 
       - name: Validate successful Ghostty artifacts
         id: validate_artifacts
-        if: ${{ steps.build.outcome == 'success' }}
+        if: ${{ steps.stage_artifacts.outcome == 'success' }}
         run: |
           "$GITHUB_WORKSPACE/ci-trusted/scripts/ci/validate-ghostty-artifacts.sh" \
-            "$GITHUB_WORKSPACE/source" "$OUTPUT_DIR"
+            "$GITHUB_WORKSPACE/source" "$OUTPUT_DIR/build-source" "$OUTPUT_DIR"
 
       - name: Stop resource monitor
         if: ${{ always() }}
         run: |
-          if [[ -f $OUTPUT_DIR/resource-monitor.pid ]]; then
-            kill "$(cat "$OUTPUT_DIR/resource-monitor.pid")" 2>/dev/null || true
-            wait "$(cat "$OUTPUT_DIR/resource-monitor.pid")" 2>/dev/null || true
+          if [[ -f $GITHUB_WORKSPACE/resource-monitor.pid && ! -L $GITHUB_WORKSPACE/resource-monitor.pid ]]; then
+            kill "$(cat "$GITHUB_WORKSPACE/resource-monitor.pid")" 2>/dev/null || true
+            wait "$(cat "$GITHUB_WORKSPACE/resource-monitor.pid")" 2>/dev/null || true
           fi
 
       - name: Write build provenance
@@ -127,20 +138,26 @@ jobs:
             "$GITHUB_WORKSPACE/source" "$OUTPUT_DIR" \
             "$ARCH_IMAGE_INDEX_DIGEST" "$ARCH_IMAGE_AMD64_MANIFEST_DIGEST"
 
+      - name: Collect protected diagnostic evidence
+        if: ${{ always() }}
+        run: |
+          "$GITHUB_WORKSPACE/ci-trusted/scripts/ci/collect-diagnostics.sh" \
+            "$OUTPUT_DIR" "$GITHUB_WORKSPACE/release-packages" "$GITHUB_WORKSPACE/diagnostics"
+
       - name: Upload diagnostic evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ${{ inputs.package }}-${{ inputs.packaging_commit }}-diagnostics
-          path: ${{ env.OUTPUT_DIR }}
+          path: ${{ github.workspace }}/diagnostics
           if-no-files-found: warn
           retention-days: 14
 
       - name: Upload unsigned packages
-        if: ${{ steps.validate_artifacts.outcome == 'success' && steps.provenance.outputs.complete == 'true' }}
+        if: ${{ steps.build.outcome == 'success' && steps.stage_artifacts.outcome == 'success' && steps.validate_artifacts.outcome == 'success' && steps.provenance.outputs.complete == 'true' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ${{ inputs.package }}-${{ inputs.packaging_commit }}-unsigned-packages
-          path: ${{ env.OUTPUT_DIR }}/packages/*.pkg.tar.*
+          path: ${{ github.workspace }}/release-packages/*.pkg.tar.*
           if-no-files-found: error
           retention-days: 14

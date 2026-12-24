@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [[ $# -ne 4 ]]; then
-  printf 'usage: %s <source-directory> <output-directory> <arch-image-index-digest> <arch-image-amd64-digest>\n' "$0" >&2
+  printf 'usage: %s <trusted-source-directory> <output-directory> <arch-image-index-digest> <arch-image-amd64-digest>\n' "$0" >&2
   exit 2
 fi
 
@@ -10,16 +10,50 @@ source_dir=$1
 output_dir=$2
 arch_image_index_digest=$3
 arch_image_amd64_digest=$4
+workspace=${GITHUB_WORKSPACE:?GITHUB_WORKSPACE is required}
 package_dir="$source_dir/packages/ghostty"
-provenance="$output_dir/provenance.txt"
-status_file="$output_dir/provenance-status.txt"
+release_dir="$workspace/release-packages"
+verified_inputs="$workspace/verified-inputs.txt"
+provenance_dir="$workspace/provenance"
+provenance="$provenance_dir/provenance.txt"
+status_file="$provenance_dir/provenance-status.txt"
 
-install -d -m 0755 -- "$output_dir"
+source_available=false
+if [[ $source_dir == "$workspace/source" && -d $source_dir && ! -L $source_dir && $(realpath -e -- "$source_dir") == "$workspace/source" ]]; then
+  source_available=true
+elif [[ $source_dir != "$workspace/source" || -L $source_dir || -e $source_dir ]]; then
+  printf 'unsafe trusted source path\n' >&2
+  exit 2
+fi
+output_available=false
+if [[ $output_dir == "$workspace/output" && -d $output_dir && ! -L $output_dir && $(realpath -e -- "$output_dir") == "$workspace/output" ]]; then
+  output_available=true
+elif [[ $output_dir != "$workspace/output" || -L $output_dir || -e $output_dir ]]; then
+  printf 'unsafe output path\n' >&2
+  exit 2
+fi
+[[ ! -e $provenance_dir && ! -L $provenance_dir ]] || {
+  printf 'provenance directory must be absent before generation\n' >&2
+  exit 2
+}
+install -d -m 0700 -- "$provenance_dir"
+chown root:root -- "$provenance_dir"
+
 missing_inputs=()
-[[ -d "$source_dir/.git" ]] || missing_inputs+=(source/.git)
-[[ -f "$package_dir/PKGBUILD" ]] || missing_inputs+=(packages/ghostty/PKGBUILD)
-[[ -f "$package_dir/.SRCINFO" ]] || missing_inputs+=(packages/ghostty/.SRCINFO)
+[[ $source_available == true ]] || missing_inputs+=(source)
+[[ $output_available == true ]] || missing_inputs+=(output)
+[[ -d "$source_dir/.git" && ! -L "$source_dir/.git" ]] || missing_inputs+=(source/.git)
+[[ -f "$package_dir/PKGBUILD" && ! -L "$package_dir/PKGBUILD" ]] || missing_inputs+=(packages/ghostty/PKGBUILD)
+[[ -f "$package_dir/.SRCINFO" && ! -L "$package_dir/.SRCINFO" ]] || missing_inputs+=(packages/ghostty/.SRCINFO)
+[[ -f "$verified_inputs" && ! -L "$verified_inputs" ]] || missing_inputs+=(verified-inputs.txt)
 command -v git >/dev/null 2>&1 || missing_inputs+=(git)
+
+checked_out_packaging_commit=
+if [[ -d "$source_dir/.git" ]] && command -v git >/dev/null 2>&1; then
+  if ! checked_out_packaging_commit=$(git -C "$source_dir" rev-parse HEAD 2>/dev/null); then
+    missing_inputs+=(git-revision)
+  fi
+fi
 
 if (( ${#missing_inputs[@]} != 0 )); then
   {
@@ -28,7 +62,7 @@ if (( ${#missing_inputs[@]} != 0 )); then
       printf 'missing_input=%s\n' "$input"
     done
   } >"$provenance"
-  cp -- "$provenance" "$status_file"
+  cp --no-dereference -- "$provenance" "$status_file"
   printf 'complete=false\n' >>"${GITHUB_OUTPUT:?GITHUB_OUTPUT is required}"
   exit 0
 fi
@@ -40,14 +74,15 @@ fi
   printf 'workflow_ref=%s\n' "${GITHUB_WORKFLOW_REF:?GITHUB_WORKFLOW_REF is required}"
   printf 'workflow_sha=%s\n' "${GITHUB_WORKFLOW_SHA:?GITHUB_WORKFLOW_SHA is required}"
   printf 'requested_packaging_commit=%s\n' "${REQUESTED_PACKAGING_COMMIT:?REQUESTED_PACKAGING_COMMIT is required}"
-  printf 'checked_out_packaging_commit='; git -C "$source_dir" rev-parse HEAD
+  printf 'checked_out_packaging_commit=%s\n' "$checked_out_packaging_commit"
+  cat "$verified_inputs"
   printf 'arch_image_index_digest=%s\n' "$arch_image_index_digest"
   printf 'arch_image_amd64_manifest_digest=%s\n' "$arch_image_amd64_digest"
   printf 'checkout_action_sha=11d5960a326750d5838078e36cf38b85af677262\n'
   printf 'upload_artifact_action_sha=ea165f8d65b6e75b540449e92b4886f43607fa02\n'
   printf 'package_jobs=%s\n' "${PACKAGE_JOBS:?PACKAGE_JOBS is required}"
-  printf 'pkbuild_sha256='; sha256sum "$package_dir/PKGBUILD" | awk '{print $1}'
-  printf 'srcinfo_sha256='; sha256sum "$package_dir/.SRCINFO" | awk '{print $1}'
+  printf 'trusted_pkbuild_sha256='; sha256sum "$package_dir/PKGBUILD" | awk '{print $1}'
+  printf 'trusted_srcinfo_sha256='; sha256sum "$package_dir/.SRCINFO" | awk '{print $1}'
   printf 'runner_os=%s\n' "${RUNNER_OS:?RUNNER_OS is required}"
   printf 'runner_arch=%s\n' "${RUNNER_ARCH:?RUNNER_ARCH is required}"
   printf 'kernel='; uname -srmo
@@ -55,8 +90,14 @@ fi
   printf 'makepkg_version='; (makepkg --version 2>&1 || true) | sed -n '1p'
   printf 'pacman_version='; (pacman --version 2>&1 || true) | sed -n '1p'
   printf 'namcap_version='; (namcap --version 2>&1 || true) | sed -n '1p'
-  if [[ -f $output_dir/build-status.txt ]]; then
-    cat "$output_dir/build-status.txt"
+  if [[ -d $release_dir && ! -L $release_dir ]] && compgen -G "$release_dir/*.pkg.tar.*" >/dev/null; then
+    [[ -f "$release_dir/SHA256SUMS" && ! -L "$release_dir/SHA256SUMS" ]] || {
+      printf 'protected package checksums are missing\n' >&2
+      exit 2
+    }
+    sha256sum "$release_dir"/*.pkg.tar.* | LC_ALL=C sort | diff -u "$release_dir/SHA256SUMS" -
+    printf 'package_artifact_sha256s\n'
+    sha256sum "$release_dir"/*.pkg.tar.* | LC_ALL=C sort
   fi
 } >"$provenance"
 printf 'provenance_state=complete\n' >"$status_file"
