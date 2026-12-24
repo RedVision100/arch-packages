@@ -19,6 +19,13 @@ grep -Fq 'stage-ghostty-artifacts.sh' "$workflow"
 grep -Fq 'validate-ghostty-artifacts.sh' "$workflow"
 grep -Fq 'write-provenance.sh' "$workflow"
 grep -Fq 'collect-diagnostics.sh' "$workflow"
+grep -Fq 'name: Initialize guarded preflight output directory' "$workflow"
+grep -Fq "test ! -e \"\$OUTPUT_DIR\"" "$workflow"
+grep -Fq "test ! -L \"\$OUTPUT_DIR\"" "$workflow"
+grep -Fq "install -d -m 0755 -- \"\$OUTPUT_DIR\"" "$workflow"
+initialize_line=$(grep -nF 'name: Initialize guarded preflight output directory' "$workflow" | cut -d: -f1)
+bootstrap_line=$(grep -nF 'name: Bootstrap validation-fixture container' "$workflow" | cut -d: -f1)
+[[ -n $initialize_line && -n $bootstrap_line && $initialize_line -lt $bootstrap_line ]]
 grep -Fq 'synthetic_fixture=true' "$workflow"
 grep -Fq 'logical_production_upload_gate=true' "$workflow"
 grep -Fq 'production_release_authorized=false' "$workflow"

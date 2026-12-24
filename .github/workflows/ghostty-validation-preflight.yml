@@ -79,6 +79,12 @@ jobs:
           test -f "$GITHUB_WORKSPACE/source/packages/ghostty/PKGBUILD"
           test -f "$GITHUB_WORKSPACE/source/packages/ghostty/.SRCINFO"
 
+      - name: Initialize guarded preflight output directory
+        run: |
+          test ! -e "$OUTPUT_DIR"
+          test ! -L "$OUTPUT_DIR"
+          install -d -m 0755 -- "$OUTPUT_DIR"
+
       - name: Bootstrap validation-fixture container
         run: |
           "$GITHUB_WORKSPACE/ci-trusted/scripts/ci/bootstrap-arch.sh" \
