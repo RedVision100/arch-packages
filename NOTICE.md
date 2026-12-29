@@ -1,7 +1,7 @@
 # Upstream notices
 
-The Ghostty packaging recipe is derived from the official Arch Linux `ghostty` PKGBUILD as retrieved from the Arch Linux packaging repository during foundation work. It preserves the upstream package split and package licensing declarations.
+The Ghostty packaging recipe is derived from the official Arch Linux Ghostty PKGBUILD. It preserves the upstream package split and licensing declarations.
 
-The packaged Ghostty source is RedVision100/ghostty commit `5245f09fd517d5d8b63f7a5604aed66de3b1dbfd`, whose upstream project is Ghostty. The package function installs the source tree's `LICENSE` file into `/usr/share/licenses/ghostty/`.
+The source comes from [RedVision100/ghostty](https://github.com/RedVision100/ghostty), a fork of [Ghostty](https://github.com/ghostty-org/ghostty). The recipe pins an exact source commit and checksum.
 
-Do not remove or weaken upstream licensing, copyright notices, license installation, or source attribution when changing the recipe.
+The MIT license is installed with the Ghostty, shell integration and terminfo packages. The Nautilus integration package declares GPL-2.0-or-later. Upstream copyright notices, licensing and source attribution must be preserved.
