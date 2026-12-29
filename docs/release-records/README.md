@@ -1,17 +1,15 @@
-# Release provenance records
+# Release records
 
-Keep one small, public, nonsecret record per published release in this directory indefinitely. Do not include private keys, PINs, recovery material, client identifiers, or Budget information.
+This directory will contain a public provenance record for each published release so users can verify where the packages came from.
 
-Required fields:
+Each record includes:
 
-- Release identifier and publication timestamp
-- Application, package version, architecture, and retained-release position
-- Approved source commit and immutable packaging Git revision
-- Source and final artifact SHA-256 values
-- Build environment/toolchain identity and validation outcome
-- Repository database checksum and signed manifest reference
-- Owner signing and publication approval references
-- Signer fingerprint (public)
-- Rollback relationship, if applicable
+- Package names, versions, architecture and publication date.
+- Source and packaging commit identifiers.
+- Source and package SHA-256 checksums.
+- Build environment, toolchain and validation results.
+- Repository database checksum and signed manifest reference.
+- Public signing-key fingerprint and maintainer release approval record.
+- Rollback relationship, where applicable.
 
-No release record exists until an owner-approved, signed, and published release occurs.
+No published release records are available yet. Private operational information and signing material are kept outside this repository.
