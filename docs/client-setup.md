@@ -1,15 +1,12 @@
-# Client setup (deferred)
+# Installing Red Vision packages
 
-Client configuration is intentionally deferred. Do not modify `pacman.conf` until the owner separately approves the signing-key hierarchy, public-key bootstrap process, repository URL, and client rollout.
+The public package repository is not yet available. No changes to `pacman.conf` or the system keyring are needed at this stage.
 
-For fork-specific Ghostty behavior, including the optional `copy_last_command_output` action and full restart after an upgrade, read [Ghostty custom-fork feature guidance](ghostty-custom-fork.md). This repository never adds that action or any shortcut to a user's configuration automatically.
+When distribution is ready, installation instructions will include how to:
 
-When approved, the setup documentation must:
+- Verify the public signing key's fingerprint independently and establish trust.
+- Add the `redvision` repository in the correct order. Pacman uses the first matching repository, so this matters when replacing a package supplied by Arch Linux or Omarchy.
+- Require valid package and repository database signatures without bypassing signature checks.
+- Remove the repository and restore the original packages if needed.
 
-1. Verify the Red Vision signing-key fingerprint through an independent authoritative channel.
-2. Install and locally trust only the verified public key according to the approved procedure.
-3. Configure `[redvision]` before `[omarchy]` and `[extra]` because Pacman selects the first repository containing a package name.
-4. Require package and database signatures, without `TrustAll` or signature-bypass exceptions.
-5. Provide a tested removal and rollback path.
-
-No package, database, key, or client configuration is currently available from this repository.
+For Ghostty's optional clipboard action and upgrade behavior, see [Ghostty clipboard feature](ghostty-custom-fork.md).
