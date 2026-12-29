@@ -1,42 +1,23 @@
-# Ghostty custom-fork feature guidance
+# Ghostty clipboard feature
 
-The Ghostty packages prepared by this repository may be built from the Red
-Vision Host fork rather than an official upstream Ghostty release. Fork-specific
-behavior must be described separately from upstream behavior.
+These packages use the [Red Vision Ghostty fork](https://github.com/RedVision100/ghostty), which adds an optional action for copying the output of the last shell command.
 
 ## Copy Last Command Output
 
-The fork provides `copy_last_command_output`, which copies retained output from
-the most recent shell command to the standard clipboard. It depends on OSC 133
-shell-integration marks to identify command boundaries. It excludes the command
-and following prompt, uses primary-screen scrollback only, and cannot recover
-output that has already been discarded by the configured scrollback limit.
+The `copy_last_command_output` action copies retained output from the most recent command to the clipboard, excluding the command itself and the following prompt. It uses OSC 133 shell integration to identify command boundaries. It works with retained primary-screen scrollback and cannot recover output that has already been discarded.
 
-When no copyable output is retained, the accepted build preserves the existing
-clipboard. Do not rely on a notification, SSH-session behavior, or shell support
-outside the specific build and environment that have been tested.
+If no copyable output remains, the existing clipboard is preserved. Shell and SSH behavior may vary with shell integration support; SSH-specific behavior has not been verified.
 
-The action is opt-in. Packages do not create or modify user configuration. A
-user who wants the recommended shortcut can add this line to their own Ghostty
-configuration:
+To enable the shortcut, add this line to your Ghostty configuration:
 
 ```ini
 keybind = ctrl+shift+y=copy_last_command_output
 ```
 
-Users may choose another unused `keybind` value. The action is also listed as
-**Copy Last Command Output** in the command palette where the installed build
-supports that interface. On Linux, Ghostty's command palette requires
-libadwaita 1.5 or later.
+You can choose any available shortcut instead. The action is also available as **Copy Last Command Output** in the command palette on supported builds. On Linux, the command palette requires libadwaita 1.5 or later. Packages do not make changes to your personal configuration.
 
-For the canonical fork-specific usage notes, including shell-integration and
-restart requirements, see the companion Ghostty-fork document:
-
-<https://github.com/RedVision100/ghostty/blob/main/docs/red-vision-copy-last-command-output.md>
+For more information, see the [fork documentation](https://github.com/RedVision100/ghostty/blob/main/docs/red-vision-copy-last-command-output.md).
 
 ## Upgrades
 
-After replacing Ghostty packages, fully terminate an existing Ghostty GTK
-single-instance process and start Ghostty again before accepting a new feature.
-A process resolving to `/usr/bin/ghostty (deleted)` continues running the prior
-binary; this lifecycle state is not a packaging defect.
+After updating Ghostty, fully exit all existing Ghostty windows and terminate any remaining single-instance process before restarting it. Otherwise, the previous executable may remain loaded and newly added actions may not appear.
