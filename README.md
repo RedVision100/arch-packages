@@ -1,19 +1,24 @@
 # Red Vision Arch Packages
 
-Arch Linux packaging files and build workflows for software maintained by Red Vision. The goal is to make these projects easier to install and keep up to date through pacman.
+Arch Linux packaging files and build workflows for software maintained by Red Vision. The goal is to make these projects easy to install and update through pacman.
 
 ## Packages
 
 | Package | Description | Architecture |
 | --- | --- | --- |
-| [Ghostty](https://github.com/RedVision100/ghostty) | A fork of the Ghostty terminal with additional clipboard actions for copying shell commands and their output. | x86_64 |
+| [Ghostty](https://github.com/RedVision100/ghostty) | A customized build of the Ghostty terminal with an additional action for copying the last command's output. | x86_64 |
 
 More packages may be added over time.
 
 ## Installation
 
-A public package repository is planned but is not yet available. Installation instructions will be added here when packages are ready for distribution.
+Ghostty has been built and tested, but the public package repository is not yet available. Installation instructions will be added when signed packages are ready for distribution.
 
-## Builds and releases
+## Learn more
 
-This repository contains packaging sources and build workflows. Published packages will be distributed separately and signed for verification.
+- [Ghostty clipboard feature](docs/ghostty-custom-fork.md)
+- [Client setup and availability](docs/client-setup.md)
+- [Build process](docs/clean-build-plan.md)
+- [Release and signing process](docs/release-process.md)
+
+The packaging sources are public. Binary packages will be distributed separately and signed for verification.
