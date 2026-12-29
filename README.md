@@ -1,27 +1,19 @@
 # Red Vision Arch Packages
 
-Source-only packaging repository and centralized GitHub Actions build infrastructure for Red Vision public Arch Linux packages, with an eventual public binary repository named `redvision`.
+Arch Linux packaging files and build workflows for software maintained by Red Vision. The goal is to make these projects easier to install and keep up to date through pacman.
 
-## Scope
+## Packages
 
-- `ghostty` is public and initially targets `x86_64`.
-- Encrypted Linux Backup can be added after its approved package recipe is ready.
-- `Budget` remains private. This repository must not contain its source, artifacts, private release metadata, or public CI path until the owner approves a separate distribution design.
-- Generated binary packages and repository databases never enter this repository's Git history. They will be deployed separately to GitHub Pages only after explicit owner approval.
+| Package | Description | Architecture |
+| --- | --- | --- |
+| [Ghostty](https://github.com/RedVision100/ghostty) | A fork of the Ghostty terminal with additional clipboard actions for copying shell commands and their output. | x86_64 |
 
-## Current status
+More packages may be added over time.
 
-Local Ghostty compilation is closed after repeated verified host-memory exhaustion. The repository contains a manual-only GitHub Actions design for one unsigned Ghostty build from an exact packaging commit. No CI build has been dispatched. No package has been signed, installed, published, or configured on a client. GitHub Pages is not enabled.
+## Installation
 
-## Repository precedence
+A public package repository is planned but is not yet available. Installation instructions will be added here when packages are ready for distribution.
 
-Pacman resolves a package from the first configured repository that contains its name. It does not compare versions across later repositories. When separately approved, `redvision` must be configured before `omarchy` and `extra` to intentionally override official `ghostty` packages.
+## Builds and releases
 
-## Release trust model
-
-- Builds use an approved clean Arch environment and retain nonsecret evidence.
-- GitHub Actions emits unsigned artifacts and public evidence only. It must never receive a private OpenPGP key, YubiKey access, PIN, recovery material, or signing authority.
-- The owner manually verifies intended artifacts, installation and rollback acceptance, then signs packages plus repository metadata locally with the approved YubiKey-backed key.
-- Publication requires a separate explicit owner approval for the exact release manifest and artifact hashes.
-
-Read `docs/` before implementing or releasing. The deferred [signing and distribution design](docs/signing-distribution-design.md) defines the required trust, recovery, retention, and approval gates.
+This repository contains packaging sources and build workflows. Published packages will be distributed separately and signed for verification.
