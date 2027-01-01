@@ -209,7 +209,7 @@ if (( namcap_errors != 0 )); then
   printf 'namcap reported error findings or failed to run\n' >&2
   exit 1
 fi
-if ! sha256sum "${packages[@]}" | LC_ALL=C sort >"$release_dir/SHA256SUMS"; then
+if ! (cd "$release_dir" && sha256sum -- "${packages[@]##*/}") | LC_ALL=C sort >"$release_dir/SHA256SUMS"; then
   printf 'protected package checksum generation failed\n' >&2
   exit 1
 fi

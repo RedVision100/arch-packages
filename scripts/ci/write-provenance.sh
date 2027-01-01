@@ -111,9 +111,9 @@ fi
       printf 'protected package checksums are missing\n' >&2
       exit 2
     }
-    sha256sum "$release_dir"/*.pkg.tar.* | LC_ALL=C sort | diff -u "$release_dir/SHA256SUMS" -
+    (cd "$release_dir" && sha256sum -- *.pkg.tar.*) | LC_ALL=C sort | diff -u "$release_dir/SHA256SUMS" -
     printf 'package_artifact_sha256s\n'
-    sha256sum "$release_dir"/*.pkg.tar.* | LC_ALL=C sort
+    (cd "$release_dir" && sha256sum -- *.pkg.tar.*) | LC_ALL=C sort
   fi
 } >"$provenance"
 printf 'provenance_state=complete\n' >"$status_file"

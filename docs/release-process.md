@@ -6,7 +6,17 @@ Packages are built and validated in CI, then reviewed, signed and published sepa
 
 The manual GitHub Actions workflow retains unsigned packages, SHA-256 checksums, provenance, resource reports, logs and validation results for 14 days. Review the exact packaging and source revisions, package metadata and contents, `.SRCINFO`, `namcap` results and artifact hashes before accepting a build.
 
-The intended package set and rollback procedure must be tested before release signing. CI artifacts are never installed or published automatically.
+## Lifecycle acceptance
+
+GitHub Actions is the standard package lifecycle test environment. Before signing, run **Build Ghostty unsigned Arch packages** manually from the reviewed workflow revision. Select `operation=acceptance` (not `build`), leave `package_jobs` at 1 and enter the retained packaging commit `71ef4888c9d2da3acddd1c3c8f8c3fae930fe45f`. This tests [production build 7](https://github.com/RedVision100/arch-packages/actions/runs/51583827557), not a rebuild of the workflow branch.
+
+The job checks the successful run, both artifact IDs and ZIP hashes, the retained provenance digest, recipe hashes, source verification and all four archives against both checksum records. It recognizes the original runner prefix without following paths in the manifest. Missing, expired or mismatched inputs block acceptance. Never substitute the latest build. For a new candidate, review and update the run, artifact, provenance, recipe and version pins together.
+
+In one disposable Arch container the job installs signed Omarchy 1.4.0-2, upgrades to 1.4.1.r6.g5245f09-1, downgrades to the same official archives and restores the custom set. Each transaction includes Ghostty, shell integration, terminfo and the optional Nautilus extension. Official signatures must match the pinned Omarchy fingerprint. Only custom local transactions allow unsigned files; repository signature policy stays in force. Never apply these test settings to a client or self-hosted runner.
+
+Each stage checks versions, file integrity, dependencies, database consistency, executable bytes and action registration. `copy_last_command_output` must appear only on the custom builds. Headless checks do not demonstrate desktop clipboard behavior or a live workstation rollback.
+
+Require a successful acceptance job and four matching rows in `stages.tsv`. Review `result.json`, `build.json`, provenance, hashes and verification and lifecycle logs in the 14-day `ghostty-acceptance-<run>-<attempt>` artifact. Failed runs may have partial evidence. Save the artifact and full Actions log (`gh run view RUN_ID --log`) outside Git before expiry, and reference the run and result in the release record. Acceptance does not authorize a client install, signing or publication.
 
 ## Signing and publication
 

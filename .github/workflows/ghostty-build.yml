@@ -3,8 +3,14 @@ name: Build Ghostty unsigned Arch packages
 on:
   workflow_dispatch:
     inputs:
+      operation:
+        description: Build new packages or test retained production build 7 without rebuilding.
+        type: choice
+        required: true
+        default: build
+        options: [build, acceptance]
       packaging_commit:
-        description: Exact lowercase 40-character arch-packages commit to build.
+        description: Exact packaging commit (for acceptance use the retained build commit).
         required: true
         type: string
       package_jobs:
@@ -22,8 +28,60 @@ permissions:
 
 jobs:
   build:
+    if: inputs.operation == 'build'
     uses: ./.github/workflows/reusable-arch-package-build.yml
     with:
       package: ghostty
       packaging_commit: ${{ inputs.packaging_commit }}
       package_jobs: ${{ inputs.package_jobs }}
+
+  acceptance:
+    if: inputs.operation == 'acceptance' && github.repository == 'RedVision100/arch-packages'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify retained artifacts and signed rollback set
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGING_COMMIT: ${{ inputs.packaging_commit }}
+        run: |
+          mkdir "$RUNNER_TEMP/acceptance"
+          bash scripts/ci/fetch-ghostty-acceptance.sh "$RUNNER_TEMP/acceptance" >"$RUNNER_TEMP/acceptance/verification.log" 2>&1
+      - name: Exercise all four transitions in disposable Arch Linux
+        shell: bash
+        run: |
+          out="$RUNNER_TEMP/acceptance"
+          docker run --rm --workdir /inputs --env GHOSTTY_ACCEPTANCE=github-hosted \
+            --volume "$out/inputs:/inputs:ro" --volume "$PWD/scripts/ci/ghostty-lifecycle.sh:/test.sh:ro" \
+            docker.io/library/archlinux@sha256:754e5935939a70ad97ee24578ecab61bd0d04575d9d6ad0a4063bda57c825d36 \
+            bash /test.sh >"$out/stages.tsv" 2>"$out/lifecycle.log"
+          bash scripts/ci/check-ghostty-stages.sh "$out/stages.tsv"
+      - name: Record outcome including failed and partial runs
+        if: always()
+        shell: bash
+        env:
+          RESULT: ${{ job.status }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/acceptance"
+          cd "$RUNNER_TEMP/acceptance"
+          jq -n '{result:env.RESULT, workflow_sha:env.GITHUB_SHA, run:env.GITHUB_RUN_ID, attempt:env.GITHUB_RUN_ATTEMPT}' >result.json
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: ghostty-acceptance-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 14
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/acceptance/*.json
+            ${{ runner.temp }}/acceptance/*.log
+            ${{ runner.temp }}/acceptance/*.tsv
+            ${{ runner.temp }}/acceptance/*SHA256SUMS
+            ${{ runner.temp }}/acceptance/provenance.txt

@@ -13,6 +13,8 @@ Ghostty is built using the manual GitHub Actions workflow in this repository. It
 
 A separate validation preflight uses synthetic packages to exercise the validation pipeline; those packages are never distributed.
 
+For production packages, run [lifecycle acceptance](release-process.md#lifecycle-acceptance) separately. It does not invoke the builder. New `SHA256SUMS` and provenance entries use filenames relative to the package directory; run `sha256sum -c SHA256SUMS` alongside the four archives.
+
 CI uses rolling Arch Linux package repositories. A successful build does not by itself establish bit-for-bit reproducibility.
 
 ## Status
