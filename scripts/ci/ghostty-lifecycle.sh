@@ -1,6 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
-export LC_ALL=C
+export LC_ALL=C.UTF-8
+verify_locale() {
+  local charmap
+  charmap=$(locale charmap)
+  printf 'Acceptance locale: %s (%s)\n' "$LC_ALL" "$charmap" >&2
+  [[ $charmap == UTF-8 ]] || { printf 'UTF-8 required for Ghostty theme paths\n' >&2; exit 1; }
+}
+verify_locale
+if [[ ${1:-} == --check-locale ]]; then
+  printf '%s\n' "$LC_ALL"
+  exit 0
+fi
 [[ ${GHOSTTY_ACCEPTANCE:-} == github-hosted && -f /.dockerenv && $EUID == 0 && $PWD == /inputs ]] || exit 2
 names=(ghostty ghostty-nautilus ghostty-shell-integration ghostty-terminfo)
 official=1.4.0-2
@@ -8,6 +19,8 @@ custom=1.4.1.r6.g5245f09-1
 ordering=$(vercmp "$custom" "$official")
 [[ $ordering == 1 ]]
 pacman -Syu --noconfirm --needed diffutils >&2
+# The system upgrade may replace glibc before the first package transaction.
+verify_locale
 # The detached signatures are already verified against the pinned signer.
 # Require pacman verification too; leave repository policy untouched.
 gpg --homedir /etc/pacman.d/gnupg --batch --import official/omarchy.gpg >&2

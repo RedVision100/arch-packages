@@ -3,6 +3,26 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
+# Reproduce the first missing theme from build 7 and verify the following entry.
+lifecycle=scripts/ci/ghostty-lifecycle.sh
+theme='Condo — Couple on Blue Striped Chair'
+mkdir "$work/source" "$work/extracted"
+printf 'theme\n' >"$work/source/$theme"
+printf 'after\n' >"$work/source/after"
+LC_ALL=C.UTF-8 bsdtar --format pax -cf "$work/themes.tar" -C "$work/source" "$theme" after
+archive_locale=$(LC_ALL=C bash "$lifecycle" --check-locale)
+[[ $archive_locale == C.UTF-8 ]]
+LC_ALL="$archive_locale" bsdtar -xf "$work/themes.tar" -C "$work/extracted"
+for file in "$theme" after; do
+  cmp "$work/source/$file" "$work/extracted/$file"
+done
+# Override locale only in the probe process, never in the parent test shell.
+printf '%s\n' 'locale() { echo ANSI_X3.4-1968; }' >"$work/no-utf8.bash"
+if BASH_ENV="$work/no-utf8.bash" bash "$lifecycle" --check-locale; then
+  printf 'non-UTF-8 locale was accepted\n' >&2
+  exit 1
+fi
+
 mkdir "$work/packages"
 for name in ghostty ghostty-{nautilus,shell-integration,terminfo}; do
   echo "$name" >"$work/packages/$name-1-1-x86_64.pkg.tar.zst"
