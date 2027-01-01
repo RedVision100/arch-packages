@@ -23,6 +23,37 @@ if BASH_ENV="$work/no-utf8.bash" bash "$lifecycle" --check-locale; then
   exit 1
 fi
 
+# Exercise pacman's own include expansion, not just the top-level file.
+config=scripts/ci/ghostty-pacman-config.sh
+printf 'NoUpgrade = usr/bin/ghostty\nNoExtract = usr/share/locale/*\n' >"$work/options"
+printf '%s\n' "Server = https://example.invalid/\$repo/os/\$arch" >"$work/mirrors"
+cat >"$work/image.conf" <<EOF
+[options]
+Architecture = auto
+SigLevel = Required DatabaseOptional
+LocalFileSigLevel = Optional
+Include = $work/options
+[core]
+Include = $work/mirrors
+[extra]
+Include = $work/mirrors
+[options]
+NoExtract = usr/share/man/* !usr/share/man/man1/*
+EOF
+for mode in official custom; do
+  bash "$config" "$work/image.conf" "$mode" >"$work/$mode.conf"
+  effective=$(pacman-conf -c "$work/$mode.conf")
+  [[ $effective != *NoUpgrade* && $effective != *NoExtract* ]]
+  [[ $effective == *'Server = https://example.invalid/core/os/x86_64'* ]]
+  [[ $effective == *'SigLevel = PackageRequired'* ]]
+done
+grep -Fxq 'LocalFileSigLevel = PackageRequired' "$work/official.conf"
+grep -Fxq 'LocalFileSigLevel = PackageOptional' "$work/custom.conf"
+for bad in 'SigLevel = Never' 'SigLevel = Required TrustAll' "Include = $work/missing"; do
+  printf '%s\n' "Server = https://example.invalid/\$repo/os/\$arch" "$bad" >"$work/mirrors"
+  if bash "$config" "$work/image.conf" custom >/dev/null; then exit 1; fi
+done
+
 mkdir "$work/packages"
 for name in ghostty ghostty-{nautilus,shell-integration,terminfo}; do
   echo "$name" >"$work/packages/$name-1-1-x86_64.pkg.tar.zst"

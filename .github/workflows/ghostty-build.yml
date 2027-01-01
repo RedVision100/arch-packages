@@ -60,6 +60,7 @@ jobs:
           out="$RUNNER_TEMP/acceptance"
           docker run --rm --workdir /inputs --env GHOSTTY_ACCEPTANCE=github-hosted \
             --volume "$out/inputs:/inputs:ro" --volume "$PWD/scripts/ci/ghostty-lifecycle.sh:/test.sh:ro" \
+            --volume "$PWD/scripts/ci/ghostty-pacman-config.sh:/config.sh:ro" \
             docker.io/library/archlinux@sha256:754e5935939a70ad97ee24578ecab61bd0d04575d9d6ad0a4063bda57c825d36 \
             bash /test.sh >"$out/stages.tsv" 2>"$out/lifecycle.log"
           bash scripts/ci/check-ghostty-stages.sh "$out/stages.tsv"
