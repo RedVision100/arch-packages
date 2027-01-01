@@ -8,7 +8,7 @@ Ghostty is currently the supported target. Builds are started manually against a
 
 Build inputs and validation scripts are protected from modification by the package builder. Completed artifacts are staged separately, inspected by an unprivileged validator, and accompanied by checksums and build provenance. Diagnostic uploads are bounded and exclude source, cache and build trees.
 
-CI produces unsigned artifacts only. It cannot sign, install, release or deploy packages, and has no signing keys or deployment authority.
+CI produces unsigned artifacts only. A separate manual [lifecycle acceptance](release-process.md#lifecycle-acceptance) job can install retained packages only inside a disposable Arch container on a GitHub-hosted runner. CI has no release signing keys or deployment authority.
 
 ## Distribution
 

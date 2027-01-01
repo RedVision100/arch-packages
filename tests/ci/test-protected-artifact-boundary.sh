@@ -86,7 +86,7 @@ git -C "$source_dir" add packages
 git -C "$source_dir" -c user.name=test -c user.email=test@example.invalid commit -qm test
 commit=$(git -C "$source_dir" rev-parse HEAD)
 printf 'verified_packaging_commit=%s\n' "$commit" >"$workspace/verified-inputs.txt"
-sha256sum "$release_dir"/*.pkg.tar.* | LC_ALL=C sort >"$release_dir/SHA256SUMS"
+(cd "$release_dir" && sha256sum -- *.pkg.tar.*) | LC_ALL=C sort >"$release_dir/SHA256SUMS"
 github_output="$workspace/github-output"
 GITHUB_WORKSPACE="$workspace" GITHUB_REPOSITORY=RedVision100/arch-packages GITHUB_WORKFLOW_REF=RedVision100/arch-packages/.github/workflows/reusable-arch-package-build.yml@refs/heads/main GITHUB_WORKFLOW_SHA="$commit" REQUESTED_PACKAGING_COMMIT="$commit" PACKAGE_JOBS=1 RUNNER_OS=Linux RUNNER_ARCH=X64 GITHUB_OUTPUT="$github_output" unshare -Ur -- bash "$provenance_script" "$source_dir" "$output_dir" sha256:index sha256:amd64
 grep -Fxq 'complete=true' "$github_output"
